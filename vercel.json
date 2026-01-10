@@ -1,0 +1,20 @@
+{
+    "name": "bangun-in",
+    "version": "1.0.0",
+    "description": "Professional web-native 3D creation tool with real-time collaboration and AI generation",
+    "builds": [
+        {
+            "src": "package.json",
+            "use": "@vercel/static-build",
+            "config": {
+                "distDir": "dist"
+            }
+        }
+    ],
+    "routes": [
+        {
+            "src": "/(.*)",
+            "dest": "/"
+        }
+    ]
+}

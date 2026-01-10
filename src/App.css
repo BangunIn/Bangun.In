@@ -1,0 +1,94 @@
+.app {
+    display: grid;
+    grid-template-areas:
+        "toolbar toolbar toolbar"
+        "tools viewport properties"
+        "tools viewport outliner";
+    grid-template-columns: 250px 1fr 300px;
+    grid-template-rows: 50px 1fr 300px;
+    width: 100%;
+    height: 100%;
+    background: #1a1a1a;
+    color: #e0e0e0;
+    gap: 1px;
+}
+
+.toolbar {
+    grid-area: toolbar;
+    background: #2a2a2a;
+    border-bottom: 1px solid #3a3a3a;
+    display: flex;
+    align-items: center;
+    padding: 0 1rem;
+    gap: 0.5rem;
+}
+
+.toolbar h1 {
+    font-size: 1.2rem;
+    font-weight: 600;
+    margin-right: auto;
+}
+
+.toolbar button {
+    background: #3a3a3a;
+    border: 1px solid #4a4a4a;
+    color: #e0e0e0;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    transition: background 0.2s;
+}
+
+.toolbar button:hover {
+    background: #4a4a4a;
+}
+
+.tools-panel {
+    grid-area: tools;
+    background: #252525;
+    border-right: 1px solid #3a3a3a;
+    padding: 1rem;
+    overflow-y: auto;
+}
+
+.tools-panel h2 {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+    color: #b0b0b0;
+}
+
+.viewport-container {
+    grid-area: viewport;
+    background: #1e1e1e;
+    position: relative;
+}
+
+.properties-panel {
+    grid-area: properties;
+    background: #252525;
+    border-left: 1px solid #3a3a3a;
+    padding: 1rem;
+    overflow-y: auto;
+}
+
+.properties-panel h2 {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+    color: #b0b0b0;
+}
+
+.outliner-panel {
+    grid-area: outliner;
+    background: #252525;
+    border-left: 1px solid #3a3a3a;
+    border-top: 1px solid #3a3a3a;
+    padding: 1rem;
+    overflow-y: auto;
+}
+
+.outliner-panel h2 {
+    font-size: 1rem;
+    margin-bottom: 1rem;
+    color: #b0b0b0;
+}
