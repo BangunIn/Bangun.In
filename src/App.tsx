@@ -51,6 +51,19 @@ function App() {
                     }
                 })
             }
+
+            // Delete: Delete key or Backspace
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                e.preventDefault()
+
+                if (selectedIds.size > 0) {
+                    console.log(`🗑️ Deleting ${selectedIds.size} object(s)`)
+                    selectedIds.forEach(id => {
+                        const removeObject = useSceneStore.getState().removeObject
+                        removeObject(id)
+                    })
+                }
+            }
         }
 
         window.addEventListener('keydown', handleKeyDown)

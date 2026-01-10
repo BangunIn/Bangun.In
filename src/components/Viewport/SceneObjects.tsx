@@ -3,6 +3,7 @@ import { ThreeEvent } from '@react-three/fiber'
 import { TransformControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { useSceneStore } from '../../store/sceneStore'
+import { createAppleGeometry, createOrangeGeometry, createBananaGeometry } from '../../utils/proceduralGeometry'
 
 interface SceneObjectsProps {
     selectedTool: 'select' | 'move' | 'rotate' | 'scale'
@@ -62,11 +63,11 @@ interface MeshObjectProps {
 }
 
 function MeshObject({ obj, isSelected, onClick, onMeshCreated }: MeshObjectProps) {
-    const meshRef = useRef<THREE.Mesh>(null)
+    const meshRef = useRef<THREE.Mesh | THREE.Group>(null)
 
     useEffect(() => {
         if (meshRef.current && !obj.object3D) {
-            onMeshCreated(meshRef.current)
+            onMeshCreated(meshRef.current as THREE.Mesh)
         }
     }, [meshRef.current, obj.object3D, onMeshCreated])
 
@@ -81,9 +82,34 @@ function MeshObject({ obj, isSelected, onClick, onMeshCreated }: MeshObjectProps
 
     const primitiveType = obj.primitiveType || 'cube'
     const color = obj.color || '#888888'
+    const proceduralType = obj.proceduralType
 
+    // Check if we need to render a procedural geometry
+    if (proceduralType) {
+        let geometry: THREE.Group | null = null
+
+        if (proceduralType === 'apple') {
+            geometry = createAppleGeometry(color)
+        } else if (proceduralType === 'orange') {
+            geometry = createOrangeGeometry(color)
+        } else if (proceduralType === 'banana') {
+            geometry = createBananaGeometry(color)
+        }
+
+        if (geometry) {
+            return (
+                <primitive
+                    ref={meshRef}
+                    object={geometry}
+                    onClick={onClick}
+                />
+            )
+        }
+    }
+
+    // Regular primitive rendering
     return (
-        <mesh ref={meshRef} onClick={onClick}>
+        <mesh ref={meshRef as React.RefObject<THREE.Mesh>} onClick={onClick}>
             {primitiveType === 'cube' && <boxGeometry args={[1, 1, 1]} />}
             {primitiveType === 'sphere' && <sphereGeometry args={[0.5, 32, 32]} />}
             {primitiveType === 'cylinder' && <cylinderGeometry args={[0.5, 0.5, 1, 32]} />}

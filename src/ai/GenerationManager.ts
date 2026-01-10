@@ -129,9 +129,12 @@ class AIGenerationManager {
         job.progress = 100
 
         // In demo mode, return a simple primitive as "result"
+        const proceduralType = this.getProceduralType(prompt)
         job.result = {
             type: 'demo',
-            primitive: this.getPrimitiveForPrompt(prompt),
+            primitive: proceduralType || this.getPrimitiveForPrompt(prompt),
+            proceduralType: proceduralType,
+            color: this.getColorFromPrompt(prompt),
             message: `Demo: Generated "${prompt}"`
         }
 
@@ -145,20 +148,60 @@ class AIGenerationManager {
     private getPrimitiveForPrompt(prompt: string): 'cube' | 'sphere' | 'cylinder' | 'cone' | 'torus' {
         const lower = prompt.toLowerCase()
 
-        if (lower.includes('ball') || lower.includes('sphere') || lower.includes('round')) {
+        // Sphere keywords (including fruits, balls, etc.)
+        if (lower.includes('ball') || lower.includes('sphere') || lower.includes('round') ||
+            lower.includes('apple') || lower.includes('orange') || lower.includes('fruit')) {
             return 'sphere'
         }
+        // Cylinder keywords
         if (lower.includes('cylinder') || lower.includes('barrel') || lower.includes('pipe')) {
             return 'cylinder'
         }
+        // Cone keywords
         if (lower.includes('cone') || lower.includes('pyramid') || lower.includes('point')) {
             return 'cone'
         }
+        // Torus keywords
         if (lower.includes('ring') || lower.includes('donut') || lower.includes('torus')) {
             return 'torus'
         }
 
         return 'cube' // Default
+    }
+
+    /**
+     * Extract color from prompt
+     */
+    private getColorFromPrompt(prompt: string): string {
+        const lower = prompt.toLowerCase()
+
+        // Common color keywords
+        if (lower.includes('red')) return '#ff0000'
+        if (lower.includes('blue')) return '#0000ff'
+        if (lower.includes('green')) return '#00ff00'
+        if (lower.includes('yellow')) return '#ffff00'
+        if (lower.includes('orange')) return '#ffa500'
+        if (lower.includes('purple') || lower.includes('violet')) return '#800080'
+        if (lower.includes('pink')) return '#ff69b4'
+        if (lower.includes('brown')) return '#8b4513'
+        if (lower.includes('black')) return '#000000'
+        if (lower.includes('white')) return '#ffffff'
+        if (lower.includes('gray') || lower.includes('grey')) return '#808080'
+
+        return '#888888' // Default gray
+    }
+
+    /**
+     * Detect if prompt requests procedural geometry (special models)
+     */
+    private getProceduralType(prompt: string): 'apple' | 'orange' | 'banana' | null {
+        const lower = prompt.toLowerCase()
+
+        if (lower.includes('apple')) return 'apple'
+        if (lower.includes('orange')) return 'orange'
+        if (lower.includes('banana')) return 'banana'
+
+        return null
     }
 
     /**

@@ -11,6 +11,7 @@ export interface SceneObject {
     locked: boolean
     children?: string[]
     primitiveType?: 'cube' | 'sphere' | 'cylinder' | 'cone' | 'torus'
+    proceduralType?: 'apple' | 'orange' | 'banana'
     color?: string
 }
 

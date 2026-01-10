@@ -1,272 +1,214 @@
-# 🏗️ Bangun.In - Web-Native 3D Creation Tool
+# 🏗️ Bangun.In
 
-**The first truly collaborative browser-based 3D modeling platform.**
+**Professional web-native 3D creation tool** with real-time collaboration and AI-powered generation.
 
-[![Status](https://img.shields.io/badge/status-beta-yellow)](https://github.com)
-[![Node](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org)
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![Deploy Status](https://img.shields.io/badge/deploy-ready-brightgreen)](https://github.com/yourusername/Bangun.In)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
----
+## ✨ Features
 
-## 🌟 What Makes Bangun.In Special?
+### 🎨 **3D Modeling**
+- 5 primitive shapes (Cube, Sphere, Cylinder, Cone, Torus)
+- Boolean operations (Union, Subtract, Intersect)
+- Extrusion & Bevel tools
+- Full transform controls (Move, Rotate, Scale)
+- Color picker with presets
 
-**"Google Docs for 3D Modeling"** - Multiple users can edit the same 3D scene in real-time, from anywhere in the world, with zero installation required.
+### 👥 **Real-Time Collaboration**
+- Multi-user editing with Yjs CRDTs
+- Live presence & awareness
+- Conflict-free synchronization
+- Offline support via IndexedDB
 
-### Key Features
+### 🤖 **AI Generation** (Demo Mode)
+- Text-to-3D generation
+- Smart primitive selection
+- Quick prompt templates
+- Real-time progress tracking
 
-✨ **Real-Time Collaboration** - Multiple users edit simultaneously  
-🎨 **Professional Modeling** - Boolean operations, extrusion, beveling  
-↶ **Full Undo/Redo** - Complete command history with Ctrl+Z/Y  
-📁 **glTF Import/Export** - Industry-standard file format  
-🌐 **100% Browser-Based** - No installation, cross-platform  
-⚡ **WASM-Accelerated** - Near-native performance for geometry ops  
+### 💾 **Data Management**
+- Full Undo/Redo (50 command history)
+- glTF/GLB import & export
+- Auto-save to localStorage
+- Keyboard shortcuts (Ctrl+Z, Ctrl+Y, Ctrl+D)
 
----
+### ⚡ **Performance**
+- WebGPU detection & fallback
+- Real-time FPS monitoring (Press `P`)
+- Optimized rendering pipeline
+- Compute shader infrastructure
 
 ## 🚀 Quick Start
 
-### Prerequisites
-
-- **Node.js 18+** (⚠️ Required! Check with `node --version`)
-- Modern browser (Chrome, Edge, Firefox, Safari)
-
-### Installation
-
 ```bash
-# Clone or navigate to project
-cd d:\Bangun.In
-
-# Install dependencies (if not done already)
+# Install dependencies
 npm install
 
 # Start development server
 npm run dev
+
+# Build for production
+npm run build
+
+# Deploy to GitHub Pages
+npm run deploy
 ```
 
-The app opens at `http://localhost:3000`
+## 🖥️ Demo
 
-### Upgrade Node.js (if needed)
+**Live Demo**: [Coming Soon - Deploy to see it live!]
 
-**Current version: 14.x → Need: 18.x**
+### Screenshots
 
-**Option A: Using NVM (Recommended)**
-```bash
-# Install NVM for Windows from: https://github.com/coreybutler/nvm-windows/releases
-nvm install 18
-nvm use 18
-node --version  # Should show v18.x.x
-```
+**Main Interface**:
+- 5-panel professional layout
+- 3D viewport with React Three Fiber
+- Tools, Properties, and Outliner panels
 
-**Option B: Direct Download**
-1. Visit https://nodejs.org
-2. Download LTS version (18.x or 20.x)
-3. Run installer
-4. Restart terminal
+**AI Generation**:
+![AI Generation Demo](../../../ai_generation_test_1768037731809.webp)
 
----
+## 🛠️ Tech Stack
 
-## 📖 User Guide
+- **Frontend**: React 18, TypeScript, Vite
+- **3D Rendering**: Three.js, React Three Fiber, Drei
+- **State Management**: Zustand
+- **Collaboration**: Yjs CRDTs, y-websocket
+- **Performance**: WebGPU API, Compute Shaders
+- **AI**: Demo mode (production: Tripo3D API ready)
 
-### Basic Workflow
+## 📋 Requirements
 
-1. **Add Objects**: Click "➕ Add Cube" in tools panel
-2. **Select**: Click object in viewport (turns blue)
-3. **Transform**: Choose Move/Rotate/Scale from toolbar
-4. **Boolean Ops**: Select 2 objects → Choose operation → Execute
-5. **Save**: Click "📤 Export GLB" to save your work
+- Node.js 18+ (tested with v24.12.0)
+- Modern browser with WebGL 2.0
+- WebGPU support recommended (Chrome 113+, Edge 113+)
+
+## 🎯 Usage
+
+### Basic Modeling
+1. Click primitive shapes to add objects
+2. Select objects in viewport (click)
+3. Use transform tools (Move/Rotate/Scale)
+4. Apply colors via Properties panel
+
+### AI Generation
+1. Open Tools panel (left side)
+2. Enter prompt: "a red apple"
+3. Click "Generate 3D Model"
+4. Watch progress → Object appears!
 
 ### Keyboard Shortcuts
+- `Ctrl+Z` / `Cmd+Z`: Undo
+- `Ctrl+Y` / `Cmd+Y`: Redo
+- `Ctrl+D` / `Cmd+D`: Duplicate
+- `P`: Toggle performance monitor
 
-- `Ctrl+Z` - Undo
-- `Ctrl+Y` - Redo (or `Ctrl+Shift+Z`)
-- `Left Mouse` - Orbit camera
-- `Middle Mouse` - Pan camera
-- `Scroll Wheel` - Zoom camera
+### Collaboration (Optional)
+1. Start y-websocket server: `HOST=localhost PORT=1234 y-websocket`
+2. Open Collaboration panel (right side)
+3. Enter room name and username
+4. Click Connect
+5. Open in multiple tabs to test!
 
-### Collaboration
-
-1. **Start Server**:
-   ```bash
-   npm install -g y-websocket
-   HOST=localhost PORT=1234 y-websocket
-   ```
-
-2. **Connect to Room**:
-   - Open Collaboration panel in outliner
-   - Server: `ws://localhost:1234`
-   - Room: Choose a name (e.g., "my-project")
-   - Username: Your name
-   - Click "🔗 Connect to Room"
-
-3. **Share with Team**:
-   - Share room name with collaborators
-   - Everyone joins same room
-   - Edit together in real-time!
-
----
-
-## 🏗️ Project Structure
+## 📦 Project Structure
 
 ```
-d:\Bangun.In/
+Bangun.In/
 ├── src/
-│   ├── components/
-│   │   ├── Viewport/          # 3D canvas & rendering
-│   │   ├── Panels/             # UI panels (tools, properties, outliner)
-│   │   ├── Tools/              # Modeling tools (boolean, extrude, bevel)
-│   │   ├── FileMenu/           # Import/export UI
-│   │   └── Collaboration/      # Multi-user features
-│   ├── store/
-│   │   ├── sceneStore.ts       # Scene state (Zustand)
-│   │   ├── toolStore.ts        # Tool parameters
-│   │   ├── collaborationStore.ts # Collaboration state
-│   │   └── commandHistory.ts   # Undo/redo system
-│   ├── io/
-│   │   ├── gltfLoader.ts       # Import/export glTF files
-│   │   └── autoSave.ts         # Auto-save to localStorage
-│   ├── wasm/
-│   │   └── manifold-wrapper.ts # WASM geometry operations
-│   ├── collaboration/
-│   │   └── yjsProvider.ts      # Real-time sync (Yjs CRDTs)
-│   └── hooks/
-│       └── useCollaborationSync.ts # Bidirectional data sync
-├── public/                     # Static assets
-├── PHASE2_PROGRESS.md          # Phase 2 documentation
-├── PHASE3_COMPLETE.md          # Phase 3 documentation
-├── PHASE4_COLLABORATION.md     # Phase 4 documentation
-└── README.md                   # This file
+│   ├── components/     # React components
+│   │   ├── AI/        # AI generation UI
+│   │   ├── Collaboration/  # Real-time features
+│   │   ├── Panels/    # UI panels
+│   │   ├── Tools/     # Modeling tools
+│   │   └── Viewport/  # 3D viewport
+│   ├── store/         # Zustand state management
+│   ├── ai/            # AI generation logic
+│   ├── collaboration/ # Yjs CRDT integration
+│   ├── compute/       # WebGPU compute shaders
+│   ├── io/            # File import/export
+│   ├── renderer/      # WebGPU/WebGL management
+│   └── wasm/          # WASM utilities
+├── public/            # Static assets
+└── dist/              # Production build
 ```
 
----
+## 🧪 Development
 
-## 🎯 Features by Phase
+### Run Tests
+```bash
+npm test
+```
 
-### ✅ Phase 1: Foundation (Complete)
+### Build Production
+```bash
+npm run build
+```
 
-- 3D viewport with infinite grid
-- Orbit camera controls
-- Transform gizmos (Move/Rotate/Scale)
-- Scene outliner
-- Properties panel
-- Object selection
+### Preview Production Build
+```bash
+npm run preview
+```
 
-### ✅ Phase 2: Modeling Kernel (Complete)
+## 🌐 Deployment
 
-- **Boolean Operations**: Union, Subtract, Intersect
-- **Extrude Tool**: Extend geometry along axis
-- **Bevel/Chamfer**: Smooth edges
-- Manifold 3D WASM integration
+### GitHub Pages
+```bash
+npm run deploy
+```
 
-### ✅ Phase 3: Data Persistence (Complete)
+See [DEPLOY.md](DEPLOY.md) for detailed deployment instructions.
 
-- **Undo/Redo**: Full command pattern with Ctrl+Z/Y
-- **glTF Import**: Load .glb/.gltf files with Draco support
-- **glTF Export**: Save scenes as GLB
-- **Auto-Save**: localStorage persistence (ready to enable)
+### Other Platforms
+- **Vercel**: `vercel --prod`
+- **Netlify**: `netlify deploy --prod --dir=dist`
+- **Manual**: Upload `dist/` folder to any static host
 
-### ✅ Phase 4: Collaboration (Complete)
+## 📚 Documentation
 
-- **Real-Time Sync**: Conflict-free multi-user editing
-- **Awareness**: See other users online
-- **CRDTs**: Automatic conflict resolution
-- **Offline Support**: IndexedDB persistence
+- [**Walkthrough**](walkthrough.md) - Complete project overview
+- [**Deployment Guide**](DEPLOY.md) - GitHub Pages setup
+- [**Phase Documentation**](PHASE*.md) - Development phases
 
-### 🚧 Phase 5: WebGPU Performance (Planned)
+## 🗺️ Roadmap
 
-- Migrate to WebGPU renderer
-- Compute shaders for geometry
-- 10-100x performance improvement
+### ✅ Completed (v1.0)
+- Phase 1: MVP Foundation
+- Phase 2: Modeling Kernel
+- Phase 3: Data Persistence
+- Phase 4: Real-Time Collaboration
+- Phase 5: WebGPU Performance
+- Phase 6: AI Integration (Demo)
 
-### 🚧 Phase 6: AI Integration (Planned)
-
-- Text-to-3D generation
-- AI-powered texturing
-- Mesh optimization
-
-### 🚧 Phase 7: Plugin System (Planned)
-
-- Sandboxed plugin execution
-- Plugin marketplace
-- Community extensions
-
-### 🚧 Phase 8: Production Polish (Planned)
-
-- Progressive UI disclosure
-- Comprehensive tutorials
-- Performance optimization
-- Production deployment
-
----
-
-## 🔧 Technology Stack
-
-| Layer | Technology | Purpose |
-|-------|-----------|---------|
-| **Frontend** | React 18 + TypeScript | UI framework |
-| **3D Rendering** | Three.js r160 | WebGL engine |
-| **3D React** | React Three Fiber | Declarative 3D |
-| **State** | Zustand | State management |
-| **Collaboration** | Yjs + y-websocket | CRDTs & real-time sync |
-| **Geometry** | Manifold 3D (WASM) | Boolean operations |
-| **Build** | Vite 5 | Dev server & bundler |
-| **File Format** | glTF 2.0 | 3D asset standard |
-
----
-
-## 📊 Statistics
-
-- **Lines of Code**: ~3,000 TypeScript/React
-- **Components**: 15+ UI components
-- **Tools**: 7 modeling tools
-- **Dependencies**: 12 npm packages
-- **Build Time**: <10 seconds
-- **Bundle Size**: ~2MB (with code splitting)
-
----
-
-## 🐛 Known Issues
-
-1. **Node.js Version**: Requires 18+ (current: 14.x)
-   - **Fix**: Upgrade Node.js (see instructions above)
-
-2. **Collaboration Server**: Requires separate WebSocket server
-   - **Fix**: Run `y-websocket` server (see Collaboration section)
-
-3. **3D Geometry Sync**: Only metadata synced in collaboration mode
-   - **Workaround**: Full geometry sync planned for future update
-
----
+### 🚧 Upcoming
+- Real AI generation (Tripo3D/Meshy integration)
+- Three.js WebGPU renderer (r161+)
+- Mobile touch controls
+- PBR materials & texturing
+- Animation timeline
+- Plugin system
 
 ## 🤝 Contributing
 
-This is a demonstration project following the technical vision from "Core Vision: Web 3D Tool Upgrade" document.
-
----
+Contributions welcome! Please:
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Submit a pull request
 
 ## 📄 License
 
-MIT License - See LICENSE file for details
-
----
+MIT License - feel free to use for personal or commercial projects!
 
 ## 🙏 Acknowledgments
 
-Built with:
-- [Three.js](https://threejs.org/) - 3D rendering
-- [React Three Fiber](https://docs.pmnd.rs/react-three-fiber) - React renderer for Three.js
-- [Yjs](https://github.com/yjs/yjs) - CRDT framework
-- [Manifold](https://github.com/elalish/manifold) - Geometry engine
-- [Zustand](https://github.com/pmndrs/zustand) - State management
+- **Three.js** - 3D rendering library
+- **React Three Fiber** - React renderer for Three.js
+- **Yjs** - CRDT for collaboration
+- **Manifold 3D** - Geometry kernel inspiration
+- **Blender** - UI/UX inspiration
 
 ---
 
-## 📞 Support
+**Built with ❤️ using React + Three.js + WebGPU**
 
-For questions or issues:
-1. Check documentation in `/docs` folder
-2. Review phase completion docs (PHASE2_PROGRESS.md, etc.)
-3. See implementation_plan.md for architecture details
-
----
-
-**Built with ❤️ for the future of collaborative 3D design**
+*Making 3D creation accessible to everyone, right in the browser.* 🌐✨

@@ -47,6 +47,11 @@ export default function AIGenerationPanel() {
                         // Add generated object to scene
                         if (job.result && job.result.primitive) {
                             const id = `ai-${Date.now()}`
+                            const color = job.result.color || '#888888'
+
+                            // Check if it's a special procedural geometry (fruit)
+                            const isProceduralFruit = job.result.proceduralType
+
                             addObject({
                                 id,
                                 name: `AI: ${prompt.substring(0, 20)}`,
@@ -54,7 +59,8 @@ export default function AIGenerationPanel() {
                                 visible: true,
                                 locked: false,
                                 primitiveType: job.result.primitive,
-                                color: '#888888'
+                                proceduralType: job.result.proceduralType, // e.g., 'apple', 'orange', 'banana'
+                                color: color
                             })
 
                             console.log('✅ AI-generated object added to scene!')
