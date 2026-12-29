@@ -8,11 +8,11 @@
 
   // Each level only uses the keys taught so far.
   var LEVELS = [
-    { name: 'Gerobak', keys: 'Baris tengah', words: ['lada', 'salak', 'salad', 'halal', 'dahaga', 'ada lada', 'salak saja', 'lada saja', 'ada salak', 'gagah'] },
-    { name: 'Warung Tenda', keys: '+ E R U I', words: ['dadar', 'kaldu', 'sirsak', 'gulai', 'sagu', 'kue', 'keju', 'selada', 'gula', 'gudeg', 'jeruk', 'duku', 'sari kedelai'] },
-    { name: 'Kedai', keys: '+ baris atas', words: ['roti', 'sate', 'soto', 'kopi', 'teh', 'tahu', 'ketupat', 'opor', 'pepaya', 'kolak', 'telur puyuh', 'kue lapis', 'es teh'] },
-    { name: 'Restoran', keys: '+ baris bawah', words: ['bakso', 'nasi campur', 'mie goreng', 'ayam bakar', 'martabak', 'es cendol', 'rawon', 'bubur ayam', 'pempek', 'sambal matah'] },
-    { name: 'Festival', keys: 'Kapital & angka', words: ['2 Es Teh, tanpa gula!', 'Nasi Uduk 3 porsi.', 'Sate Ayam, 10 tusuk!', 'Kopi Tubruk? Ya!', 'Bakso 1, tanpa mie.', '4 Es Campur, Pak!'] }
+    { name: 'Gerobak', keys: 'Baris tengah', words: ['lada', 'salak', 'salad', 'halal', 'dahaga', 'ada lada', 'salak saja', 'lada saja', 'ada salak', 'gagah', 'kakak', 'jaga', 'gajah', 'dada', 'kalah', 'jasa', 'alas', 'asah', 'ajak', 'laga', 'gagak', 'dahak', 'kakak jaga', 'ada gajah', 'jaga alas'] },
+    { name: 'Warung Tenda', keys: '+ E R U I', words: ['dadar', 'kaldu', 'sirsak', 'gulai', 'sagu', 'kue', 'keju', 'selada', 'gula', 'gudeg', 'jeruk', 'duku', 'sari kedelai', 'jahe', 'serai', 'kari', 'lele', 'ragi', 'jus jeruk', 'rujak', 'kikil', 'seledri', 'kedelai', 'kue dadar', 'sari jahe', 'gulai lele', 'kuah kari', 'air jeruk', 'keju leleh'] },
+    { name: 'Kedai', keys: '+ baris atas', words: ['roti', 'sate', 'soto', 'kopi', 'teh', 'tahu', 'ketupat', 'opor', 'pepaya', 'kolak', 'telur puyuh', 'kue lapis', 'es teh', 'tape', 'pepes', 'ketoprak', 'sirup', 'sayur', 'tauge', 'sop kaki', 'kerupuk', 'wajik', 'lotek', 'rawit', 'kupat tahu', 'gado gado', 'teh tarik', 'alpukat', 'kelapa', 'peyek', 'terasi', 'kue putu'] },
+    { name: 'Restoran', keys: '+ baris bawah', words: ['bakso', 'nasi campur', 'mie goreng', 'ayam bakar', 'martabak', 'es cendol', 'rawon', 'bubur ayam', 'pempek', 'sambal matah', 'bakwan', 'soto ayam', 'nasi kuning', 'pisang goreng', 'klepon', 'cilok', 'siomay', 'es campur', 'mie ayam', 'tahu isi', 'bubur kacang', 'nasi liwet', 'kue cubit', 'ikan bakar', 'sayur asem', 'rendang', 'pecel', 'lontong', 'serabi', 'bakpao', 'onde onde', 'kerak telor', 'es doger', 'wedang jahe'] },
+    { name: 'Festival', keys: 'Kapital & angka', words: ['2 Es Teh, tanpa gula!', 'Nasi Uduk 3 porsi.', 'Sate Ayam, 10 tusuk!', 'Kopi Tubruk? Ya!', 'Bakso 1, tanpa mie.', '4 Es Campur, Pak!', 'Es Jeruk 2 gelas, ya!', 'Mie Ayam Pak Budi enak.', 'Soto Betawi 1 porsi.', 'Nasi Goreng, pedas!', 'Jus Alpukat, 7 gelas!', 'Bu Sari beli 8 tahu.', 'Teh Hangat? Boleh!', 'Rendang 9 bungkus, Bu.', 'Tolong, 6 Klepon!', 'Pak Joko mau Rawon.', 'Berapa harga Siomay?', 'Pesan 5 Pempek, ya.'] }
   ];
 
   var FINGERS = ['kelingking kiri', 'manis kiri', 'tengah kiri', 'telunjuk kiri', 'ibu jari',
@@ -26,6 +26,7 @@
   var save = loadSave();
   var game = null;
   var shiftOn = false;
+  var recent = [];
 
   function loadSave() {
     var data = { unlocked: 0, coins: 0, errors: {}, best: {} };
@@ -117,7 +118,8 @@
 
   // Adaptive practice: words containing letters the player often misses are picked more often.
   function pickWord() {
-    var pool = LEVELS[game.level].words.filter(function (w) { return w !== game.word; });
+    var all = LEVELS[game.level].words;
+    var pool = all.filter(function (w) { return recent.indexOf(w) === -1; });
     var weights = pool.map(function (w) {
       var miss = w.toLowerCase().split('').reduce(function (sum, c) { return sum + (save.errors[c] || 0); }, 0);
       return 1 + Math.min(miss / w.length, 4);
@@ -147,6 +149,8 @@
     if (game.visited >= CUSTOMERS_PER_DAY) { finish(); return; }
     game.visited++;
     game.word = pickWord();
+    recent.push(game.word);
+    if (recent.length > Math.floor(LEVELS[game.level].words.length * 0.6)) recent.shift();
     game.pos = 0;
     game.wordMisses = 0;
     // Patient on early levels: accuracy comes before speed.
@@ -204,7 +208,7 @@
       game.streak = 0;
       save.errors[c] = (save.errors[c] || 0) + 1;
       game.missed[c] = (game.missed[c] || 0) + 1;
-      $('message').textContent = 'Aduh, gosong sedikit! Coba lagi.';
+      $('message').textContent = FX.retry();
       renderOrder(true);
       FX.wrong();
     }
@@ -215,6 +219,7 @@
     var earned = Math.max(1, game.word.length - game.wordMisses * 2);
     if (game.streak >= FIRE_STREAK) earned *= 2;
     game.coins += earned;
+    game.clean = game.wordMisses ? 0 : (game.clean || 0) + 1;
     game.served++;
     // A clean order slowly forgives old mistakes.
     if (game.wordMisses === 0) {
@@ -222,7 +227,7 @@
         if (save.errors[c]) save.errors[c] = Math.max(0, save.errors[c] - 0.5);
       });
     }
-    $('message').textContent = (game.wordMisses ? 'Pesanan jadi' : 'Sempurna!') + ' +' + earned + ' 🪙';
+    $('message').textContent = FX.praise(game.clean) + ' +' + earned + ' 🪙';
     FX.served(earned); // before the next customer replaces the face
     nextCustomer();
   }
@@ -259,7 +264,8 @@
       if (current.patience <= 0) {
         FX.left();
         current.streak = 0;
-        $('message').textContent = 'Pelanggan pergi dulu. Santai, lanjut yang berikutnya.';
+        $('message').textContent = 'Pelanggan pergi dulu. ' + FX.retry();
+        current.clean = 0;
         nextCustomer();
         updateStats();
       }
@@ -294,7 +300,7 @@
       .map(function (c) { return '<b>' + (c === ' ' ? 'spasi' : c.toUpperCase()) + '</b> (' + FINGERS[fingerOf(c)] + ')'; });
 
     $('report').innerHTML =
-      '<h2>' + (passed ? '🎉 Warung laris!' : '💪 Besok coba lagi!') + '</h2>' +
+      '<h2>' + FX.verdict(passed) + '</h2>' +
       '<table>' +
       '<tr><td>Mode</td><td>' + mode + '</td></tr>' +
       '<tr><td>Pelanggan dilayani</td><td>' + g.served + ' dari ' + CUSTOMERS_PER_DAY + '</td></tr>' +

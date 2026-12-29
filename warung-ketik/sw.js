@@ -1,5 +1,5 @@
 // Network first so updates show up; the cache is only the offline fallback.
-var CACHE = 'warung-ketik-v3';
+var CACHE = 'warung-ketik-v4';
 var FILES = ['./', 'index.html', 'style.css', 'fx.css', 'fx.js', 'game.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (e) {

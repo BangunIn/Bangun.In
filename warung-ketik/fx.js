@@ -15,6 +15,34 @@ var FX = (function () {
   var step = 0;
   var nextNoteAt = 0;
 
+  var PRAISE = ['Keren!', 'Betul sekali!', 'Hebat!', 'Enak banget!', 'Luar biasa!', 'Mantap!', 'Wah, jago!',
+    'Koki hebat!', 'Lezat!', 'Cepat sekali!', 'Pelanggan senang!', 'Top banget!', 'Jempol!', 'Maknyus!'];
+  // Said after several orders in a row without a typo.
+  var STREAK = { 3: 'Wow, tiga pesanan sempurna!', 5: 'Lima sempurna! Kamu bintang warung!', 8: 'Semua sempurna! Juara masak!' };
+  var RETRY = ['Ayo, coba lagi!', 'Sedikit lagi!', 'Tidak apa-apa, lanjut!', 'Semangat, koki!', 'Pelan-pelan saja!', 'Kamu pasti bisa!'];
+  var WIN = ['🎉 Warung laris!', '🏆 Juara masak!', '🌟 Luar biasa, koki!', '🥳 Pelanggan puas!'];
+  var TRY = ['💪 Besok coba lagi!', '🔥 Semangat, kamu makin pintar!', '🌱 Sedikit lagi bisa!'];
+  var lastPhrase = '';
+
+  // Random, but never the same phrase twice in a row.
+  function pick(list) {
+    var choices = list.filter(function (x) { return x !== lastPhrase; });
+    lastPhrase = choices[Math.floor(Math.random() * choices.length)];
+    return lastPhrase;
+  }
+
+  // Cheerful spoken praise; follows the sound switch and replaces any older phrase.
+  function speak(text) {
+    var synth = window.speechSynthesis;
+    if (!synth || !settings.sound) return;
+    synth.cancel();
+    var u = new SpeechSynthesisUtterance(text.replace(/^\S*[^\w\s]\s(?=[A-Z])/, ''));
+    u.lang = 'id-ID';
+    u.pitch = 1.4;
+    u.rate = 1.1;
+    synth.speak(u);
+  }
+
   // Original 16-step loop on a pentatonic scale; 0 is a rest.
   var MELODY = [523, 0, 659, 784, 880, 0, 784, 659, 587, 0, 659, 784, 587, 523, 440, 0];
   var BASS = [131, 165, 147, 98];
@@ -134,6 +162,24 @@ var FX = (function () {
   document.addEventListener('visibilitychange', refreshMusic);
 
   return {
+    praise: function (clean) {
+      var phrase = STREAK[clean] || pick(PRAISE);
+      speak(phrase);
+      if (!calm) {
+        spawn('cheer', phrase, window.innerWidth / 2, window.innerHeight * 0.38);
+        if (STREAK[clean]) confetti();
+      }
+      return phrase;
+    },
+
+    retry: function () { return pick(RETRY); },
+
+    verdict: function (passed) {
+      var title = pick(passed ? WIN : TRY);
+      speak(title);
+      return title;
+    },
+
     music: function (wanted) { musicWanted = wanted; refreshMusic(); },
 
     // The pitch climbs as the dish gets closer to done.

@@ -9,15 +9,17 @@
   var WORDS = [
     ['bo la', '⚽'], ['bu ku', '📘'], ['sa pi', '🐄'], ['to pi', '🧢'], ['ro ti', '🍞'], ['su su', '🥛'],
     ['ku da', '🐎'], ['ba ju', '👕'], ['bi ru', '🔵'], ['gi gi', '🦷'], ['ma ta', '👁️'], ['ka ki', '🦶'],
-    ['ke ju', '🧀'], ['de sa', '🏡'], ['pa ku', '📌'], ['na si', '🍚']
+    ['ke ju', '🧀'], ['de sa', '🏡'], ['pa ku', '📌'], ['na si', '🍚'],
+    ['a pi', '🔥'], ['ro da', '🛞'], ['ke ra', '🐒'], ['ra ja', '🤴'], ['pi ta', '🎀'], ['ga jah', '🐘'], ['ti kus', '🐀'], ['ba wang', '🧅'], ['to mat', '🍅'], ['ja gung', '🌽'], ['ka pal', '🚢'], ['ru mah', '🏠'], ['i kan', '🐟'], ['bu rung', '🐦'], ['ku pu', '🦋'], ['pe ta', '🗺️'], ['bo ne ka', '🧸'], ['se pe da', '🚲'], ['ke la pa', '🥥'], ['ma du', '🍯'], ['pa yung', '☂️'], ['kun ci', '🔑'], ['li lin', '🕯️'], ['ja ri', '☝️'], ['hi u', '🦈'], ['ku e', '🍰'], ['te lur', '🥚'], ['a pel', '🍎'], ['be bek', '🦆'], ['ku cing', '🐱']
   ];
   var SENTENCES = [
     ['ini bola budi', '⚽'], ['ibu beli roti', '🍞'], ['adi minum susu', '🥛'], ['sapi makan rumput', '🐄'],
     ['ayah pakai topi', '🧢'], ['nani baca buku', '📘'], ['kuda lari cepat', '🐎'], ['ikan ada di air', '🐟'],
-    ['kucing tidur di kursi', '🐱'], ['bebek berenang', '🦆']
+    ['kucing tidur di kursi', '🐱'], ['bebek berenang', '🦆'],
+    ['aku naik sepeda', '🚲'], ['rumah nenek besar', '🏠'], ['kapal ada di laut', '🚢'], ['kera makan pisang', '🐒'], ['gajah punya belalai', '🐘'], ['ani makan apel', '🍎'], ['lina pegang payung', '☂️'], ['lilin itu menyala', '🕯️'], ['rani peluk boneka', '🧸'], ['tono makan jagung', '🌽'], ['burung bisa terbang', '🐦'], ['kupu hinggap di bunga', '🦋'], ['dodi suka kue', '🍰'], ['ibu goreng telur', '🥚'], ['tikus lari ke lubang', '🐀'], ['api itu panas', '🔥']
   ];
   var VOWELS = ['a', 'i', 'u', 'e', 'o'];
-  var CONSONANTS = ['b', 'c', 'd', 'g', 'k', 'l', 'm', 'n', 'p', 's', 't'];
+  var CONSONANTS = ['b', 'c', 'd', 'g', 'h', 'j', 'k', 'l', 'm', 'n', 'p', 'r', 's', 't', 'w'];
 
   var LEVELS = [
     { name: 'Huruf Hidup', icon: '🔤', note: 'a i u e o', ask: 'Huruf mana yang kamu dengar?' },
@@ -89,6 +91,19 @@
     return a;
   }
 
+  // Items not seen lately come first, so rounds do not feel the same.
+  function fresh(list, key) {
+    var SEEN = 'kebunBaca.seen.' + key;
+    var seen = [];
+    try { seen = JSON.parse(localStorage.getItem(SEEN)) || []; } catch (e) { /* no history */ }
+    var unseen = shuffle(list.filter(function (x) { return seen.indexOf(x[0]) === -1; }));
+    var old = shuffle(list.filter(function (x) { return seen.indexOf(x[0]) !== -1; }));
+    var chosen = unseen.concat(old).slice(0, QUESTIONS);
+    seen = seen.concat(chosen.map(function (x) { return x[0]; })).slice(-Math.floor(list.length * 0.6));
+    try { localStorage.setItem(SEEN, JSON.stringify(seen)); } catch (e) { /* ignore */ }
+    return shuffle(chosen);
+  }
+
   // The answer plus two different distractors, in random order.
   function options(answer, pool) {
     var others = shuffle(pool.filter(function (x) { return x !== answer; })).slice(0, 2);
@@ -133,21 +148,21 @@
         list.push({ speech: answer, answer: answer, choices: options(answer, same) });
       });
     } else if (level === 2) {
-      shuffle(WORDS).slice(0, QUESTIONS).forEach(function (w) {
+      fresh(WORDS, level).forEach(function (w) {
         var parts = w[0].split(' ');
         var extra = shuffle(shuffle(WORDS)[0][0].split(' ').filter(function (s) { return parts.indexOf(s) === -1; })).slice(0, 1);
         list.push({ speech: parts.join(''), prompt: w[1], parts: parts, choices: shuffle(parts.concat(extra)) });
       });
     } else if (level >= 5) {
-      shuffle(level === 5 ? WORDS : SENTENCES).slice(0, QUESTIONS).forEach(function (w) {
-        var text = level === 5 ? w[0].replace(' ', '') : w[0];
+      fresh(level === 5 ? WORDS : SENTENCES, level).forEach(function (w) {
+        var text = level === 5 ? w[0].split(' ').join('') : w[0];
         list.push({ speech: text, prompt: w[1] + ' ' + text, choices: [] });
       });
     } else {
       var source = level === 3 ? WORDS : SENTENCES;
       var pictures = source.map(function (w) { return w[1]; });
-      shuffle(source).slice(0, QUESTIONS).forEach(function (w) {
-        var text = level === 3 ? w[0].replace(' ', '') : w[0];
+      fresh(source, level).forEach(function (w) {
+        var text = level === 3 ? w[0].split(' ').join('') : w[0];
         list.push({ speech: text, prompt: text, answer: w[1], choices: options(w[1], pictures) });
       });
     }
