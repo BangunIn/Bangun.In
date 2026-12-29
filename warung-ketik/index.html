@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#c2410c">
+  <title>Warung Ketik</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="fx.css">
+</head>
+<body>
+  <header>
+    <h1>🍜 Warung Ketik</h1>
+    <div id="stats" hidden>
+      <span>🪙 <b id="coins">0</b></span>
+      <span>🎯 <b id="accuracy">100</b>%</span>
+      <span>🧑 <b id="served">0/8</b></span>
+      <span id="fire" hidden>🔥 Api Semangat ×2</span>
+      <button id="pause" type="button">⏸ Jeda</button>
+    </div>
+    <div id="toggles">
+      <button id="soundToggle" type="button"></button>
+      <button id="musicToggle" type="button"></button>
+    </div>
+  </header>
+
+  <main>
+    <section id="menu" class="panel">
+      <div class="parade" aria-hidden="true"><span>🍜</span><span>🍢</span><span>🍚</span><span>🥤</span><span>🍩</span></div>
+      <p class="lead">Pelanggan memesan, kamu memasak dengan mengetik pesanannya.</p>
+      <div id="levels"></div>
+      <p class="hint">Taruh telunjuk di tombol <b>F</b> dan <b>J</b>. Punya keyboard fisik? Langsung ketik saja.
+        Di tablet tanpa keyboard, ketuk tombol di layar (skornya dicatat terpisah).</p>
+    </section>
+
+    <section id="game" hidden>
+      <div id="stall">
+        <div id="customer">
+          <div id="face">🙂</div>
+          <div id="bubble">
+            <div id="order" aria-live="polite"></div>
+            <div class="bar"><i id="patience"></i></div>
+          </div>
+        </div>
+        <div id="kitchen">
+          <span id="pan">🍳</span>
+          <div class="bar cook"><i id="cook"></i></div>
+          <p id="message"></p>
+        </div>
+      </div>
+      <p id="finger"></p>
+    </section>
+
+    <section id="report" class="panel" hidden></section>
+  </main>
+
+  <div id="keyboardArea" hidden>
+    <label><input type="checkbox" id="guide" checked> Panduan jari</label>
+    <div id="keyboard"></div>
+  </div>
+
+  <script src="fx.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
