@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#15803d">
+<title>Kebun Baca</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="home" type="button" hidden>🏠 Menu</button>
+  <h1>🌻 Kebun Baca</h1>
+  <span id="score"></span>
+</header>
+
+<main>
+  <p id="voiceWarning" hidden></p>
+
+  <section id="menu">
+    <p class="lead">Dengarkan, baca, dan tumbuhkan kebunmu!</p>
+    <div id="levels"></div>
+  </section>
+
+  <section id="play" hidden>
+    <div id="garden" aria-hidden="true"></div>
+    <p id="ask"></p>
+    <button id="speaker" type="button">🔊 Dengar</button>
+    <div id="prompt"></div>
+    <div id="slots"></div>
+    <div id="choices"></div>
+    <div id="speakBox"></div>
+    <p id="feedback" aria-live="polite"></p>
+  </section>
+
+  <section id="result" hidden></section>
+</main>
+
+<script src="speak.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
