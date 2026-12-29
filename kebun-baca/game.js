@@ -4,7 +4,6 @@
   var QUESTIONS = 8;
   var STORE_KEY = 'kebunBaca.v1';
   var PLANTS = ['🌱', '🌿', '🌷', '🌻', '🌹', '🌼', '🌳', '🍓'];
-  var PRAISE = ['Pintar!', 'Hebat!', 'Betul sekali!', 'Keren!'];
 
   // [word split into syllables, picture]
   var WORDS = [
@@ -65,6 +64,17 @@
     u.lang = 'id-ID';
     if (voice) u.voice = voice;
     u.rate = 0.75;
+    synth.speak(u);
+  }
+
+  // Queued after the current word, higher and livelier than the slow reading voice.
+  function cheer(text) {
+    if (!synth) return;
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = 'id-ID';
+    if (voice) u.voice = voice;
+    u.pitch = 1.4;
+    u.rate = 1;
     synth.speak(u);
   }
 
@@ -145,7 +155,7 @@
   }
 
   function start(level) {
-    game = { level: level, list: makeQuestions(level), index: 0, firstTry: 0 };
+    game = { level: level, list: makeQuestions(level), index: 0, firstTry: 0, streak: 0 };
     $('garden').textContent = '';
     show('play');
     ask();
@@ -181,7 +191,7 @@
       var current = game;
       Speak.show(q, {
         correct: function () { if (game === current && !game.locked) correct(q); },
-        missed: function () { current.missed = true; }
+        missed: function () { current.missed = true; current.streak = 0; cheer(Cheer.retry()); }
       });
     }
 
@@ -199,8 +209,11 @@
       button.classList.remove('wrong');
       void button.offsetWidth; // restart the shake
       button.classList.add('wrong');
-      $('feedback').textContent = 'Belum tepat, coba lagi ya 🙂';
-      say(q.parts || game.level < 2 ? q.speech : 'coba lagi');
+      game.streak = 0;
+      var retry = Cheer.retry();
+      $('feedback').textContent = '💪 ' + retry;
+      if (q.parts || game.level < 2) { say(q.speech); cheer(retry); }
+      else { if (synth) synth.cancel(); cheer(retry); }
       return;
     }
 
@@ -217,9 +230,11 @@
   function correct(q) {
     game.locked = true;
     if (!game.missed) game.firstTry++;
-    var praise = PRAISE[Math.floor(Math.random() * PRAISE.length)];
+    game.streak = game.missed ? 0 : game.streak + 1;
+    var praise = Cheer.right(game.streak);
     $('feedback').textContent = '🎉 ' + praise;
-    say(q.speech + '. ' + praise);
+    say(q.speech);
+    cheer(praise);
     var plant = document.createElement('span');
     plant.textContent = PLANTS[game.index % PLANTS.length];
     $('garden').appendChild(plant);
@@ -229,7 +244,7 @@
       current.index++;
       if (current.index < current.list.length) ask();
       else finish();
-    }, 2200);
+    }, 2000 + q.speech.length * 100); // longer sentences need longer before the next prompt
   }
 
   function finish() {
@@ -241,8 +256,9 @@
     stars[level] = Math.max(stars[level] || 0, earned);
     persist();
 
+    var message = Cheer.finish(earned);
     var result = $('result');
-    result.innerHTML = '<div class="stars">' + '⭐'.repeat(earned) + '</div><h2>Kebunmu tumbuh!</h2>' +
+    result.innerHTML = '<div class="stars">' + '⭐'.repeat(earned) + '</div><h2>' + message + '</h2>' +
       '<p>' + right + ' dari ' + total + ' langsung benar.</p>';
     [['🔁 Main lagi', function () { start(level); }], ['🏠 Menu', showMenu]].forEach(function (item) {
       var b = document.createElement('button');
@@ -254,7 +270,8 @@
     game = null;
     Speak.stop();
     show('result');
-    say('Hebat! Kebunmu tumbuh.');
+    if (synth) synth.cancel();
+    cheer(message);
   }
 
   $('speaker').addEventListener('click', function () {
