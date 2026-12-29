@@ -35,6 +35,9 @@
   var stars = load();
   var game = null;
   var voice = null;
+  var speaking = null;
+  var PAUSE_AFTER_PRAISE = 1200; // ms of quiet before the next question
+  var MIN_REWARD_TIME = 2500;    // ms the celebration stays even with no sound
 
   function load() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch (e) { return {}; }
@@ -70,9 +73,12 @@
   }
 
   // Queued after the current word, higher and livelier than the slow reading voice.
-  function cheer(text) {
+  // 'done' runs when the phrase has finished (or failed) playing.
+  function cheer(text, done) {
     if (!synth) return;
     var u = new SpeechSynthesisUtterance(text);
+    if (done) u.onend = u.onerror = done;
+    speaking = u; // some browsers drop the end event if the utterance is garbage-collected
     u.lang = 'id-ID';
     if (voice) u.voice = voice;
     u.pitch = 1.4;
@@ -248,18 +254,33 @@
     game.streak = game.missed ? 0 : game.streak + 1;
     var praise = Cheer.right(game.streak);
     $('feedback').textContent = '🎉 ' + praise;
-    say(q.speech);
-    cheer(praise);
     var plant = document.createElement('span');
     plant.textContent = PLANTS[game.index % PLANTS.length];
     $('garden').appendChild(plant);
     var current = game;
-    setTimeout(function () {
-      if (game !== current) return; // the player went back to the menu
-      current.index++;
-      if (current.index < current.list.length) ask();
-      else finish();
-    }, 2000 + q.speech.length * 100); // longer sentences need longer before the next prompt
+    var started = Date.now();
+    var moving = false;
+    var fallback;
+    function next() {
+      if (moving) return;
+      moving = true;
+      clearTimeout(fallback);
+      setTimeout(function () {
+        if (game !== current) return; // the player went back to the menu
+        current.index++;
+        if (current.index < current.list.length) ask();
+        else finish();
+      }, Math.max(PAUSE_AFTER_PRAISE, MIN_REWARD_TIME - (Date.now() - started)));
+    }
+    say(q.speech);
+    cheer(praise, next);
+    // In case the browser never reports the end of speech. While it is still talking,
+    // keep waiting (capped, because some browsers leave 'speaking' stuck on true).
+    function check() {
+      if (synth && synth.speaking && Date.now() - started < 15000) fallback = setTimeout(check, 300);
+      else next();
+    }
+    fallback = setTimeout(check, 3500 + (q.speech.length + praise.length) * 150);
   }
 
   function finish() {
