@@ -203,8 +203,17 @@
     setTime(a);
     World.goal(a.place);
     var text = 'Sekarang pukul ' + a.time + ', waktunya ' + a.name + '.';
-    talk(text + ' Ikuti panah merah.');
+    if (a.asleep) { lieDown(a); talk(text + ' Kamu masih tidur, tekan tombol untuk bangun.'); }
+    else talk(text + ' Ikuti panah merah.');
     say(text);
+  }
+
+  // The day starts in bed: the child cannot walk until woken.
+  function lieDown(a) {
+    World.bed(a.place, 'tidur');
+    near = a;
+    $('enter').hidden = false;
+    $('enter').textContent = a.icon + ' ' + a.name + ' (' + a.time + ')';
   }
 
   // ---- selection screen ----------------------------------------------------
@@ -253,7 +262,11 @@
     World.scatter([]);
     current = null;
     near = null;
-    if (!$('hud').hidden) World.leave();
+    if (!$('hud').hidden) {
+      World.leave();
+      var next = goal();
+      if (next && next.asleep) { setTime(next); lieDown(next); }
+    }
   }
 
   function schedule() {
@@ -346,7 +359,7 @@
     setTime(a);
     World.goal(a.place);
     if (a.type === 'sampah') { litterHunt(a); return; }
-    World.enter(a.place);
+    if (a.asleep) World.bed(a.place, 'tidur'); else World.enter(a.place);
     if (a.type === 'urut') {
       current.total = a.steps.length;
       sequence();
@@ -431,6 +444,8 @@
         current.i++;
         hint();
         World.pose(step[2], s.side);
+        // Waking up: pray sitting on the bed, tidy it, then stand.
+        if (s.asleep) World.bed(s.place, current.i === 1 ? 'duduk' : current.i === 2 ? 'rapikan' : 'berdiri');
         jingle([523 + current.i * 40]);
         current.note.textContent = current.i + '. ' + step[1] + ' ✅';
         // A short prayer, when the step has one, is read out after its name.
@@ -566,6 +581,8 @@
     current = null;
     schedule();
   });
+  $('zoomIn').addEventListener('click', function () { World.zoom(1 / 1.25); this.blur(); });
+  $('zoomOut').addEventListener('click', function () { World.zoom(1.25); this.blur(); });
   $('soundBtn').addEventListener('click', function () {
     sound = !sound;
     this.textContent = sound ? '🔊' : '🔇';

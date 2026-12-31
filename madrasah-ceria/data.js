@@ -239,7 +239,7 @@ var DATA = (function () {
   var masjid = { type: 'urut', steps: shalat, side: true, with: 'ayah' };
 
   var routine = [
-    A('04:30', SIAP, 'kamar', '⏰', 'Bangun Tidur', 'Selamat pagi! Waktunya bangun tidur.', urut(bangun)),
+    A('04:30', SIAP, 'kamar', '⏰', 'Bangun Tidur', 'Selamat pagi! Waktunya bangun tidur.', { type: 'urut', steps: bangun, asleep: true }),
     A('04:45', SIAP, 'mandi', '💧', 'Wudhu Subuh', 'Ayo berwudhu dulu sebelum shalat Subuh.', urut(wudhu)),
     A('05:00', SIAP, 'salat', '🕌', 'Shalat Subuh', 'Shalat Subuh dua rakaat di masjid bersama Ayah.', masjid),
     A('05:15', SIAP, 'salat', '📖', 'Ngaji Pagi', 'Setelah shalat, kita mengaji sebentar di masjid.', { type: 'pilih', bank: 'hijaiyah', rounds: 3, with: 'ayah' }),

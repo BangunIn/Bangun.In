@@ -210,12 +210,92 @@ var World = (function () {
     obstacles.push([x, z, 0.5]);
   }
 
-  // Open pavilion: back wall, two posts and a roof, so the camera can see inside.
+  // A window in a wall: white frame, blue glass and a cross bar. "side" turns it for side walls.
+  function win(g, x, y, z, w, h, side) {
+    function part(pw, ph, depth, color, dx, dy) {
+      box(side ? depth : pw, ph, side ? pw : depth, color, x + (side ? 0 : dx), y + dy, z + (side ? dx : 0), g);
+    }
+    part(w + 0.16, h + 0.16, 0.24, 0xfafaf9, 0, 0);
+    part(w, h, 0.28, 0x7dd3fc, 0, 0);
+    part(0.06, h, 0.32, 0xfafaf9, 0, 0);
+    part(w, 0.06, 0.32, 0xfafaf9, 0, 0);
+    part(w + 0.3, 0.09, 0.36, 0x92400e, 0, -h / 2 - 0.12);
+  }
+
+  // A house with walls, door, windows and a roof. The front and the roof form the
+  // "shell", which opens while the child is inside so the camera can see the room.
   function pavilion(g, wall, roof) {
-    box(5, 0.15, 3.6, 0xd6d3d1, 0, 0.07, -0.6, g);
-    box(5, 2.4, 0.2, wall, 0, 1.2, -2.3, g);
-    [-2.35, 2.35].forEach(function (x) { box(0.22, 2.4, 0.22, 0x92400e, x, 1.2, -0.2, g); });
-    stepped(5.6, 3.4, 5, 0.26, roof, 0, 2.53, -1.2, g);
+    box(6.4, 0.15, 4.6, 0xd6d3d1, 0, 0.07, -0.55, g);
+    for (var tx = -2.4; tx <= 2.4; tx += 1.2) box(0.03, 0.01, 4.3, 0xa8a29e, tx, 0.151, -0.45, g);
+    box(6.4, 2.5, 0.2, wall, 0, 1.25, -2.4, g);
+    box(6.2, 0.3, 0.06, 0x94a3b8, 0, 0.3, -2.28, g);
+    [-2.3, 2.3].forEach(function (x) { win(g, x, 1.5, -2.4, 0.9, 0.8); });
+    [-3.1, 3.1].forEach(function (x) {
+      box(0.2, 2.5, 4.05, wall, x, 1.25, -0.475, g);
+      [-1.2, 0.5].forEach(function (z) { win(g, x, 1.45, z, 0.8, 0.85, true); });
+      [-2.4, 1.65].forEach(function (z) { box(0.32, 2.55, 0.32, 0x92400e, x, 1.27, z, g); });
+    });
+    box(1.8, 0.1, 0.55, 0x94a3b8, 0, 0.05, 2.0, g); // doorstep
+
+    var shell = new T.Group();
+    g.add(shell);
+    g.userData.shell = shell;
+    [-1.925, 1.925].forEach(function (x) {
+      box(2.35, 2.5, 0.2, wall, x, 1.25, 1.65, shell);
+      box(2.35, 0.3, 0.26, 0x94a3b8, x, 0.3, 1.65, shell);
+    });
+    box(1.5, 0.45, 0.2, wall, 0, 2.28, 1.65, shell);
+    [-0.78, 0.78].forEach(function (x) { box(0.14, 2.1, 0.3, 0x78350f, x, 1.05, 1.66, shell); });
+    box(1.7, 0.14, 0.3, 0x78350f, 0, 2.1, 1.66, shell);
+    box(0.1, 1.95, 0.72, 0xb45309, -0.74, 1.05, 2.1, shell); // the door stands open
+    box(0.06, 0.1, 0.1, 0xfbbf24, -0.67, 1.0, 2.34, shell);
+    [-1.95, 1.95].forEach(function (x) {
+      win(shell, x, 1.4, 1.65, 1.0, 0.85);
+      box(1.2, 0.16, 0.22, 0x92400e, x, 0.74, 1.86, shell);
+      [-0.4, 0, 0.4].forEach(function (dx, i) { box(0.16, 0.16, 0.16, [0xef4444, 0xfacc15, 0xf472b6][i], x + dx, 0.9, 1.86, shell); });
+    });
+    box(6.9, 0.1, 5.25, 0xfafaf9, 0, 2.54, -0.4, shell);
+    for (var i = 0; i < 6; i++) box(6.9 - (i % 2) * 0.12, 0.24, 5.2 - i * 0.9, roof, 0, 2.7 + i * 0.24, -0.4, shell);
+    box(7.0, 0.12, 0.35, 0x78350f, 0, 4.06, -0.4, shell);
+    return shell;
+  }
+
+  // Prayer houses get a golden dome on the roof ridge.
+  function dome(shell) {
+    stepped(1.7, 1.7, 5, 0.22, 0xfbbf24, 0, 4.22, -0.4, shell);
+    cyl(0.04, 0.04, 0.5, 4, 0xfbbf24, 0, 5.45, -0.4, shell);
+  }
+
+  function minaret(g, x) {
+    box(0.6, 4.6, 0.6, 0xfafaf9, x, 2.3, -1.8, g);
+    [1.4, 3.2].forEach(function (y) { box(0.72, 0.12, 0.72, 0x059669, x, y, -1.8, g); });
+    stepped(1.0, 1.0, 4, 0.2, 0x059669, x, 4.7, -1.8, g);
+    cyl(0.03, 0.03, 0.4, 4, 0xfbbf24, x, 5.6, -1.8, g);
+  }
+
+  // Merges the blocks of a finished building into one mesh per colour, so that
+  // all these details do not slow a tablet down.
+  function bake(group) {
+    var sets = {};
+    group.children.slice().forEach(function (m) {
+      if (!m.isMesh || m.material.map) return;
+      m.updateMatrix();
+      var geo = m.geometry.toNonIndexed().applyMatrix4(m.matrix);
+      var set = sets[m.material.uuid] || (sets[m.material.uuid] = { material: m.material, position: [], normal: [] });
+      ['position', 'normal'].forEach(function (name) {
+        var from = geo.attributes[name].array;
+        for (var i = 0; i < from.length; i++) set[name].push(from[i]);
+      });
+      m.geometry.dispose();
+      geo.dispose();
+      group.remove(m);
+    });
+    Object.keys(sets).forEach(function (key) {
+      var geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute(sets[key].position, 3));
+      geo.setAttribute('normal', new T.Float32BufferAttribute(sets[key].normal, 3));
+      mesh(geo, sets[key].material, 0, 0, 0, group);
+    });
   }
 
   function table(g, x, z) {
@@ -245,11 +325,8 @@ var World = (function () {
       cyl(0.22, 0.1, 0.12, 8, 0x475569, 1.4, 2.1, -1.95, g);
     },
     salat: function (g) {
-      pavilion(g, 0xfef9c3, 0x059669);
-      stepped(1.8, 1.8, 5, 0.22, 0xfbbf24, 0, 3.86, -1.2, g); // dome
-      cyl(0.04, 0.04, 0.5, 4, 0xfbbf24, 0, 5.1, -1.2, g);
-      box(0.6, 4.4, 0.6, 0xfafaf9, 3.0, 2.2, -1.8, g); // minaret
-      stepped(1.0, 1.0, 4, 0.2, 0x059669, 3.0, 4.5, -1.8, g);
+      dome(pavilion(g, 0xfef9c3, 0x059669));
+      minaret(g, 3.9);
       [-1.4, 0, 1.4].forEach(function (x) { box(1.1, 0.03, 1.9, 0x047857, x, 0.17, -0.4, g); });
       box(0.6, 0.9, 0.35, 0x92400e, 1.7, 0.6, -2.0, g); // mimbar
     },
@@ -269,8 +346,27 @@ var World = (function () {
       ball(0.3, 0xfacc15, -1.8, 0.45, -0.5, g);
     },
     gerbang: function (g) {
-      [-1.7, 1.7].forEach(function (x) { box(0.5, 3, 0.5, 0x0d9488, x, 1.5, -1.2, g); ball(0.34, 0xfbbf24, x, 3.3, -1.2, g); });
-      box(4, 0.5, 0.4, 0x0d9488, 0, 2.9, -1.2, g);
+      var z = 0.9; // same line as the school wall
+      [-2.6, 2.6].forEach(function (x) {
+        box(0.8, 3.3, 0.8, 0x0d9488, x, 1.65, z, g);
+        box(0.96, 0.3, 0.96, 0xfef3c7, x, 0.15, z, g);
+        box(1.0, 0.16, 1.0, 0xfef3c7, x, 3.38, z, g);
+        ball(0.24, 0xfbbf24, x, 4.3, z, g);
+      });
+      box(6.0, 0.65, 0.5, 0x0d9488, 0, 3.75, z, g);
+      stepped(6.4, 1.0, 3, 0.14, 0x15803d, 0, 4.15, z, g);
+      var board = sign('MADRASAH CERIA', 0, 3.7, z + 0.75, g);
+      board.scale.set(3.6, 0.9, 1);
+      // Both gate leaves stand open towards the yard.
+      [-2.15, 2.15].forEach(function (x) {
+        [0.35, 1.45].forEach(function (y) { box(0.08, 0.1, 1.9, 0x334155, x, y, z - 1.35, g); });
+        for (var i = 0; i < 6; i++) box(0.07, 1.5, 0.07, 0x334155, x, 0.85, z - 0.5 - i * 0.34, g);
+      });
+      // Guard post.
+      box(1.5, 1.8, 1.3, 0xfef3c7, 4.3, 0.9, z - 2.8, g);
+      win(g, 4.3, 1.2, z - 2.15, 0.8, 0.6);
+      stepped(1.9, 1.7, 3, 0.18, 0xdc2626, 4.3, 1.9, z - 2.8, g);
+      obstacles.push([g.position.x + 4.3, g.position.z + z - 2.8, 0.7]);
     },
     wudhu: function (g) {
       pavilion(g, 0x7dd3fc, 0x0369a1);
@@ -281,9 +377,8 @@ var World = (function () {
       });
     },
     mushola: function (g) {
-      pavilion(g, 0xfef3c7, 0x15803d);
-      stepped(1.5, 1.5, 4, 0.22, 0xfbbf24, 0, 3.86, -1.2, g);
-      cyl(0.04, 0.04, 0.5, 4, 0xfbbf24, 0, 4.9, -1.2, g);
+      dome(pavilion(g, 0xfef3c7, 0x15803d));
+      minaret(g, -3.9);
       [-1.4, 0, 1.4].forEach(function (x) { box(1.1, 0.03, 1.9, 0x047857, x, 0.17, -0.4, g); });
     },
     iqra: function (g) {
@@ -332,11 +427,103 @@ var World = (function () {
     g.position.set(s.x, 0, s.z);
     scene.add(g);
     BUILDERS[s.id](g);
-    g.userData.z = s.z;
-    signs.push({ sprite: sign(s.name, 0, 4.9, -1.2, g), z: s.z - 1.2 });
-    var marker = box(0.34, 0.34, 0.34, 0xfbbf24, 0, 2.9, 1.2, g);
-    if (s.id !== 'jalan') obstacles.push([s.x, s.z - 1.8, 1.6]); // the crossing has no building to block
+    var shell = g.userData.shell;
+    if (shell) bake(shell);
+    bake(g);
+    var gate = s.id === 'gerbang';
+    var height = s.id === 'salat' || s.id === 'mushola' ? 6.1 : 4.9;
+    // The gate already carries the school's name board.
+    if (!gate) signs.push({ sprite: sign(s.name, 0, height, -1.2, g), z: s.z - 1.2 });
+    var marker = box(0.34, 0.34, 0.34, 0xfbbf24, 0, 2.9, 2.6, g);
+    if (s.id !== 'jalan' && !gate) obstacles.push([s.x, s.z - 1.8, 1.6]); // no building to block on the crossing or in the gateway
     stations[s.id] = { id: s.id, x: s.x, z: s.z + 1.2, marker: marker, group: g };
+  }
+
+  // The school wall: a low wall with posts and railings, open at the gate.
+  var WALL = { front: 12.9, side: 18.5, back: -19.3, gate: 2.2 };
+
+  function fence(g, x1, z1, x2, z2) {
+    var alongX = z1 === z2;
+    var length = alongX ? x2 - x1 : z2 - z1;
+    var count = Math.ceil(length / 2.2), piece = length / count;
+    function part(t, along, h, thick, color, y) {
+      box(alongX ? along : thick, h, alongX ? thick : along, color, alongX ? x1 + t : x1, y, alongX ? z1 : z1 + t, g);
+    }
+    for (var i = 0; i <= count; i++) {
+      part(i * piece, 0.42, 1.55, 0.42, 0xfafaf9, 0.775);
+      part(i * piece, 0.54, 0.14, 0.54, 0x15803d, 1.62);
+      if (i === count) break;
+      var mid = i * piece + piece / 2;
+      part(mid, piece, 0.8, 0.24, 0xfde68a, 0.4);
+      part(mid, piece, 0.1, 0.32, 0x15803d, 0.85);
+      part(mid, piece, 0.07, 0.08, 0x334155, 1.35);
+      for (var b = 1; b < 6; b++) part(i * piece + piece * b / 6, 0.07, 0.55, 0.07, 0x334155, 1.15);
+    }
+  }
+
+  function bench(g, x, z) {
+    box(1.8, 0.12, 0.55, 0xb45309, x, 0.5, z, g);
+    box(1.8, 0.45, 0.1, 0xb45309, x, 0.9, z - 0.27, g);
+    [-0.75, 0.75].forEach(function (dx) { box(0.12, 0.5, 0.5, 0x334155, x + dx, 0.25, z, g); });
+    obstacles.push([x, z, 0.6]);
+  }
+
+  function planter(g, x, z) {
+    box(1.6, 0.35, 0.6, 0xb45309, x, 0.18, z, g);
+    [-0.5, 0, 0.5].forEach(function (dx, i) {
+      box(0.34, 0.22, 0.34, 0x22a35a, x + dx, 0.46, z, g);
+      box(0.18, 0.18, 0.18, [0xef4444, 0xfacc15, 0xa855f7][i], x + dx, 0.65, z, g);
+    });
+  }
+
+  var frontWall = null; // drops low while the child is just behind it
+
+  function buildSchool() {
+    var g = new T.Group();
+    scene.add(g);
+    frontWall = new T.Group();
+    scene.add(frontWall);
+    fence(frontWall, -WALL.side, WALL.front, -3.0, WALL.front);
+    fence(frontWall, 3.0, WALL.front, WALL.side, WALL.front);
+    bake(frontWall);
+    fence(g, -WALL.side, WALL.back, WALL.side, WALL.back);
+    fence(g, -WALL.side, WALL.back, -WALL.side, WALL.front);
+    fence(g, WALL.side, WALL.back, WALL.side, WALL.front);
+    box(3.6, 0.03, 8, 0xf3e3bd, 0, 0.015, 10.5, g);
+    [-7, 7].forEach(function (x) { bench(g, x, 2); });
+    [-4.6, -6.6, 4.6, 6.6].forEach(function (x) { planter(g, x, 12.1); });
+    [-3, 3].forEach(function (x) { planter(g, x, -8); });
+    bake(g);
+  }
+
+  // Where to head for: through the gate when the wall is in between, and around
+  // any tree, pole or house standing in the straight line.
+  function route(from, tx, tz) {
+    var w = WALL.front, aim = { x: tx, z: tz };
+    if ((from.z < w) !== (tz < w)) {
+      var cross = from.x + (tx - from.x) * (w - from.z) / (tz - from.z);
+      var side = from.z < w ? -1 : 1;
+      if (Math.abs(cross) >= WALL.gate - 0.5) aim = { x: 0, z: Math.abs(from.x) > 1.4 ? w + side * 1.2 : w - side * 1.4 };
+    }
+    return around(from, aim);
+  }
+
+  function around(from, aim) {
+    var dx = aim.x - from.x, dz = aim.z - from.z, length = dx * dx + dz * dz;
+    var first = null, nearest = 1;
+    if (length < 0.01) return aim;
+    obstacles.forEach(function (o) {
+      var t = ((o[0] - from.x) * dx + (o[1] - from.z) * dz) / length;
+      if (t <= 0 || t >= nearest) return;
+      var reach = o[2] + 0.45;
+      if (Math.hypot(from.x + dx * t - o[0], from.z + dz * t - o[1]) < reach) { nearest = t; first = o; }
+    });
+    if (!first) return aim;
+    // Pass on the side the straight line already leans to.
+    var nx = -dz / Math.sqrt(length), nz = dx / Math.sqrt(length);
+    if ((from.x + dx * nearest - first[0]) * nx + (from.z + dz * nearest - first[1]) * nz < 0) { nx = -nx; nz = -nz; }
+    var out = first[2] + 1.1;
+    return { x: first[0] + nx * out, z: first[1] + nz * out };
   }
 
   function buildGround() {
@@ -370,7 +557,15 @@ var World = (function () {
     path.rotation.x = -Math.PI / 2;
     var floor = mesh(new T.PlaneGeometry(30, 20), 0xfde8c8, 0, 0.02, 40);
     floor.rotation.x = -Math.PI / 2;
-    for (var f = -16; f <= 16; f += 2) if (Math.abs(f) > 2) box(0.2, 0.8, 0.2, 0xfafaf9, f, 0.4, 28.5);
+    var yard = new T.Group();
+    scene.add(yard);
+    fence(yard, -16, 28.5, -2.4, 28.5);
+    fence(yard, 2.4, 28.5, 16, 28.5);
+    fence(yard, -16, 28.5, -16, 50);
+    fence(yard, 16, 28.5, 16, 50);
+    fence(yard, -16, 50, 16, 50);
+    [-6, 6].forEach(function (x) { planter(yard, x, 29.3); });
+    bake(yard);
     [-19, 19].forEach(function (side) { [30, 37, 44, 50].forEach(function (z2) { tree(side, z2); }); });
   }
 
@@ -390,7 +585,7 @@ var World = (function () {
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     scene = new T.Scene();
     scene.background = new T.Color(0x7dd3fc);
-    scene.fog = new T.Fog(0x7dd3fc, 26, 55);
+    scene.fog = new T.Fog(0x7dd3fc, 34, 75);
     hemi = new T.HemisphereLight(0xffffff, 0x4d7c0f, 0.68);
     scene.add(hemi);
     sun = new T.DirectionalLight(0xfff2cc, 0.55);
@@ -406,6 +601,7 @@ var World = (function () {
     camera = new T.PerspectiveCamera(50, 1, 0.1, 100);
     camera.position.set(0, 9, 14);
     buildGround();
+    buildSchool();
     stationList.forEach(addStation);
     arrow = new T.Group();
     [[0.66, -0.3], [0.46, -0.06], [0.26, 0.18], [0.1, 0.4]].forEach(function (s) { box(s[0], 0.14, 0.24, 0xf43f5e, 0, 0, s[1], arrow); });
@@ -415,7 +611,30 @@ var World = (function () {
 
     var ray = new T.Raycaster();
     var plane = new T.Plane(new T.Vector3(0, 1, 0), 0);
+    // Zoom with the mouse wheel or by pinching with two fingers.
+    var fingers = {}, spread = 0;
+    function distance() {
+      var p = Object.keys(fingers).map(function (k) { return fingers[k]; });
+      return p.length === 2 ? Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y) : 0;
+    }
+    canvas.addEventListener('wheel', function (e) { e.preventDefault(); zoomBy(e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!fingers[e.pointerId]) return;
+      fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var now = distance();
+      if (now && spread) zoomBy(spread / now);
+      spread = now;
+    });
+    ['pointerup', 'pointercancel', 'pointerout'].forEach(function (type) {
+      canvas.addEventListener(type, function (e) { delete fingers[e.pointerId]; spread = 0; });
+    });
     canvas.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'touch') {
+        fingers[e.pointerId] = { x: e.clientX, y: e.clientY };
+        spread = distance();
+        // The second finger means zooming, not walking.
+        if (spread) { target = null; return; }
+      }
       if (frozen) return;
       ray.setFromCamera({ x: e.clientX / window.innerWidth * 2 - 1, y: 1 - e.clientY / window.innerHeight * 2 }, camera);
       var hit = ray.ray.intersectPlane(plane, new T.Vector3());
@@ -430,8 +649,14 @@ var World = (function () {
     renderer.setAnimationLoop(frame);
   }
 
+  var zoom = 1;
+  // Below 1 is closer, above 1 is farther.
+  function zoomBy(factor) { zoom = Math.max(0.55, Math.min(2.2, zoom * factor)); }
+
   function blocked(x, z) {
-    return Math.abs(x) > 21 || z < -19 || z > 50 || obstacles.some(function (o) {
+    var front = Math.abs(z - WALL.front) < 0.4 && Math.abs(x) > WALL.gate && Math.abs(x) < WALL.side + 0.4;
+    var side = Math.abs(Math.abs(x) - WALL.side) < 0.4 && z < WALL.front + 0.4 && z > WALL.back;
+    return front || side || Math.abs(x) > 21 || z < -19 || z > 50 || obstacles.some(function (o) {
       return (x - o[0]) * (x - o[0]) + (z - o[1]) * (z - o[1]) < (o[2] + 0.3) * (o[2] + 0.3);
     });
   }
@@ -459,9 +684,13 @@ var World = (function () {
       var dz = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
       if (dx || dz) target = null;
       else if (target) {
-        dx = target.x - player.root.position.x;
-        dz = target.z - player.root.position.z;
-        if (Math.hypot(dx, dz) < 0.3) { target = null; dx = dz = 0; }
+        var here = player.root.position;
+        if (Math.hypot(target.x - here.x, target.z - here.z) < 0.3) target = null;
+        else {
+          var via = route(here, target.x, target.z);
+          dx = via.x - here.x;
+          dz = via.z - here.z;
+        }
       }
       moving = step(player, dx, dz, SPEED * dt);
     }
@@ -473,7 +702,10 @@ var World = (function () {
       // The teacher follows a few steps behind.
       var q = teacher.root.position;
       var follow = !frozen && Math.hypot(p.x - q.x, p.z - q.z) > 2.2;
-      if (follow) step(teacher, p.x - q.x, p.z - q.z, SPEED * 0.85 * dt);
+      // Left far behind (stuck behind a wall), the adult catches up at once.
+      if (follow && Math.hypot(p.x - q.x, p.z - q.z) > 9) q.set(p.x + 1.4, 0, p.z + 0.3);
+      var lead = follow && route(q, p.x, p.z);
+      if (follow) step(teacher, lead.x - q.x, lead.z - q.z, SPEED * 0.85 * dt);
       animate(teacher, dt, follow);
 
       var near = null, next = stations[goalId] || null;
@@ -490,12 +722,20 @@ var World = (function () {
 
       Object.keys(stations).forEach(function (id) {
         var g = stations[id].group;
-        g.visible = !(g.position.z - p.z > 3 && Math.abs(g.position.x - p.x) < 8);
+        g.visible = id === 'gerbang' || !(g.position.z - p.z > 3 && Math.abs(g.position.x - p.x) < 8);
+        var shell = g.userData.shell;
+        if (shell) {
+          var inside = Math.abs(p.x - g.position.x) < 3.3 && p.z - g.position.z < 1.9 && p.z - g.position.z > -3.2;
+          shell.visible = !(focus === id || inside);
+        }
       });
+
+      frontWall.scale.y = p.z < WALL.front && p.z > WALL.front - 4.5 ? 0.3 : 1;
 
       arrow.visible = !!next && !frozen && near !== goalId;
       if (arrow.visible) {
-        var angle = Math.atan2(next.x - p.x, next.z - p.z);
+        var head = route(p, next.x, next.z);
+        var angle = Math.atan2(head.x - p.x, head.z - p.z);
         arrow.position.set(p.x + Math.sin(angle) * 1.1, 0.25, p.z + Math.cos(angle) * 1.1);
         arrow.rotation.y = angle;
       }
@@ -532,24 +772,33 @@ var World = (function () {
     if (player) {
       var at = player.root.position;
       if (focus) {
-        want.set(at.x + 0.6, 2.6, at.z + 5.6);
-        look.set(at.x, -0.05, at.z);
+        want.set(at.x + 0.6, 4.4, at.z + 5.4);
+        look.set(at.x, -0.15, at.z);
       } else {
-        want.set(at.x, 6.2, at.z + 9);
-        look.set(at.x, 0.8, at.z - 1.5);
+        want.set(at.x, 9.4, at.z + 9.6);
+        look.set(at.x, 0.4, at.z - 1.2);
       }
     }
+    // Zooming moves the camera along its line of sight, so the angle stays the same.
+    want.sub(look).multiplyScalar(zoom).add(look);
     if (player) {
       sun.target.position.copy(player.root.position);
       sun.position.copy(player.root.position).add(new T.Vector3(6, 12, 8));
     }
 
-    signs.forEach(function (b) { b.sprite.visible = !focus && b.z < camera.position.z - 9; });
+    signs.forEach(function (b) { b.sprite.visible = !focus && (!player || b.z < player.root.position.z + 0.5); });
     camera.position.lerp(want, Math.min(1, dt * 4));
     camera.userData.look = camera.userData.look || look.clone();
     camera.userData.look.lerp(look, Math.min(1, dt * 4));
     camera.lookAt(camera.userData.look);
     renderer.render(scene, camera);
+  }
+
+  var inBed = null, zzz = null;
+  // "Zzz" above the bed while the child sleeps.
+  function snore(s) {
+    if (zzz) { scene.remove(zzz); zzz = null; }
+    if (s) { zzz = sign('Zzz…', s.x + 0.9, 1.75, s.z - 1.5, scene); zzz.scale.multiplyScalar(0.4); }
   }
 
   // ---- public API ---------------------------------------------------------
@@ -591,6 +840,7 @@ var World = (function () {
 
   return {
     init: init,
+    zoom: zoomBy,
     portrait: portrait,
     spawn: spawn,
     on: function (name, fn) { hooks[name] = fn; },
@@ -605,10 +855,33 @@ var World = (function () {
       teacher.root.position.set(s.x - 1.9, 0, s.z - 0.4);
       teacher.root.rotation.y = 0.5;
       player.root.rotation.y = 0;
-      camera.position.set(s.x + 0.6, 2.6, s.z + 5.6);
-      camera.userData.look = new T.Vector3(s.x, -0.05, s.z);
+      camera.position.set(s.x + 0.6, 4.4, s.z + 5.4);
+      camera.userData.look = new T.Vector3(s.x, -0.15, s.z);
+    },
+    // The child and the bed: 'tidur' lies asleep, 'duduk' sits up, 'rapikan' and 'berdiri' stand beside it.
+    bed: function (id, stage) {
+      var s = stations[id];
+      this.freeze(true);
+      focus = id;
+      inBed = id;
+      snore(stage === 'tidur' ? s : null);
+      var wasStage = stage === 'tidur';
+      var p = player.root.position;
+      player.pose = stage === 'tidur' ? 'tidur' : stage === 'duduk' ? 'duduk' : stage === 'rapikan' ? 'kaki' : player.pose;
+      player.root.rotation.y = stage === 'tidur' ? Math.PI / 2 : stage === 'rapikan' ? Math.PI : 0;
+      if (stage === 'tidur') p.set(s.x + 0.8, 0, s.z - 2.1);
+      else if (stage === 'duduk') p.set(s.x, 0.6, s.z - 1.9);
+      else p.set(s.x, 0, stage === 'rapikan' ? s.z - 0.9 : s.z);
+      teacher.root.position.set(s.x - 1.9, 0, s.z - 0.8);
+      teacher.root.rotation.y = 0.9;
+      // Already lying when first seen, not falling onto the bed.
+      if (wasStage) animate(player, 1, false);
     },
     leave: function () {
+      // Step out of the bed first, or the child would stand inside the room's barrier.
+      if (inBed && player) player.root.position.set(stations[inBed].x, 0, stations[inBed].z + 1.4);
+      inBed = null;
+      snore(null);
       focus = null;
       nearId = null;
       if (player) player.pose = null;
@@ -617,6 +890,7 @@ var World = (function () {
     // side = true turns the child sideways so prayer movements read clearly.
     pose: function (name, side) {
       player.pose = name;
+      if (name === 'tidur' && focus) inBed = focus;
       if (name === 'tidur' && focus) player.root.position.set(stations[focus].x + 0.8, 0, stations[focus].z - 2.1);
       player.root.rotation.y = name === 'tidur' ? Math.PI / 2 : side ? Math.PI / 2 * 0.8 : 0;
     },
@@ -646,8 +920,8 @@ var World = (function () {
       var s = stations[id];
       player.root.position.set(s.x, 0, s.z + 2.6);
       teacher.root.position.set(s.x + 1.7, 0, s.z + 2.9);
-      camera.position.set(s.x, 6.2, s.z + 11.6);
-      camera.userData.look = new T.Vector3(s.x, 0.8, s.z + 1.1);
+      camera.position.set(s.x, 9.4, s.z + 12.2);
+      camera.userData.look = new T.Vector3(s.x, 0.4, s.z + 1.4);
     },
     scatter: function (items) {
       litter.forEach(function (l) { scene.remove(l.mesh); });
