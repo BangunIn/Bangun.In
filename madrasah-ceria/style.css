@@ -79,3 +79,25 @@ input { font: inherit; padding: 6px 10px; border: 3px solid #134e4a; border-radi
 select { font: inherit; max-width: 90%; padding: 3px 8px; border: 3px solid #134e4a; border-radius: 8px; background: #fff; color: #134e4a; }
 #zoom { position: fixed; right: 8px; top: 22%; display: flex; flex-direction: column; gap: 10px; }
 #zoom button { width: 48px; height: 48px; padding: 0; font-size: 1.3rem; background: #fff; }
+#jump { position: fixed; right: 12px; bottom: 150px; width: 84px; height: 84px; padding: 0; border-radius: 50%; font-size: 2rem; background: #fde047; touch-action: manipulation; }
+#jump span { display: block; font-size: .8rem; font-weight: bold; }
+#jump[hidden] { display: none; }
+
+/* Kindergarten: children who cannot read follow the voice and the pointing finger. */
+#repeat { display: none; position: fixed; left: 12px; bottom: 150px; width: 84px; height: 84px; padding: 0; border-radius: 50%; font-size: 2rem; background: #a5f3fc; }
+#repeat span { display: block; font-size: .8rem; font-weight: bold; }
+.little #repeat { display: block; }
+.little #panel .row button { min-height: 66px; min-width: 130px; font-size: 1.45rem; }
+.little #panel .row { row-gap: 26px; padding-bottom: 22px; }
+.little #panel button.hint { position: relative; }
+.little #panel button.hint::after, .little #enter::after { content: "👆"; position: absolute; left: 50%; bottom: -30px; translate: -50% 0; font-size: 2rem; pointer-events: none; animation: tap .5s ease-in-out infinite alternate; }
+.little #enter { bottom: 40px; animation: hint .8s ease-in-out infinite alternate; }
+.little #talk { bottom: 110px; }
+.sheet .row button.speaking { background: #fde047; outline: 5px solid #ea580c; }
+.sheet button.again { margin-top: 8px; }
+/* Picture cards for the movements, small enough to fit a whole prayer on a tablet. */
+.little #panel .row button.step { min-width: 108px; max-width: 132px; min-height: 0; padding: 4px 6px; font-size: .9rem; line-height: 1.15; scroll-margin-bottom: 40px; }
+.little #panel .step .ico { display: block; font-size: 2.1rem; line-height: 1.2; }
+.little .sheet { max-height: 72%; }
+.little .sheet.tall { max-height: 94%; }
+@keyframes tap { to { translate: -50% -9px; } }

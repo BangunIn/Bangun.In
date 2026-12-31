@@ -20,7 +20,8 @@ var World = (function () {
   var frozen = true;
   var focus = null;          // station framed by the camera during an activity
   var litter = [];
-  var hooks = { near: function () {}, litter: function () {} };
+  var hooks = { near: function () {}, litter: function () {}, walk: function () {}, jumped: function () {} };
+  var walking = false;        // tells the page when to offer the jump button
   var nearId = null;
   var signs = [];            // station name boards, hidden when they would block the view
 
@@ -200,6 +201,35 @@ var World = (function () {
     });
   }
 
+  // A hop: up and down in an arc, knees tucked and arms raised at the top.
+  var JUMP_TIME = 0.6, JUMP_HEIGHT = 1.4;
+
+  function startJump() {
+    if (!player || frozen || player.jump !== undefined) return false;
+    player.jump = 0;
+    return true;
+  }
+
+  function endJump() {
+    if (!player || player.jump === undefined) return;
+    delete player.jump;
+    player.root.position.y = 0;
+  }
+
+  // Runs after animate(), so the tucked limbs win over the walking swing.
+  function hop(ch, dt) {
+    if (ch.jump === undefined) return;
+    ch.jump += dt;
+    if (ch.jump >= JUMP_TIME) { endJump(); return; }
+    var h = Math.sin(Math.PI * ch.jump / JUMP_TIME);
+    ch.root.position.y = h * JUMP_HEIGHT;
+    [0, 1].forEach(function (i) {
+      ch.arms[i].shoulder.rotation.x = -2.6 * h;
+      ch.legs[i].thigh.rotation.x = -0.9 * h;
+      ch.legs[i].knee.rotation.x = 1.4 * h;
+    });
+  }
+
   // ---- scenery ------------------------------------------------------------
 
   function tree(x, z) {
@@ -310,14 +340,12 @@ var World = (function () {
       [0xef4444, 0xfacc15, 0x22c55e].forEach(function (c, i) { ball(0.13, c, -1.6, 2.75 - i * 0.34, -0.4, g); });
     },
     kamar: function (g) {
-      pavilion(g, 0xbfdbfe, 0x7c3aed);
       box(2.3, 0.45, 1.3, 0x92400e, 0, 0.3, -0.9, g);
       box(2.2, 0.14, 1.2, 0x60a5fa, 0, 0.58, -0.9, g);
       box(0.45, 0.14, 0.8, 0xffffff, -0.85, 0.7, -0.9, g);
       box(0.8, 1.6, 0.5, 0xa16207, 1.8, 0.9, -1.9, g);
     },
     mandi: function (g) {
-      pavilion(g, 0x99f6e4, 0x0891b2);
       box(1.3, 0.9, 1.0, 0xe2e8f0, -1.4, 0.6, -1.6, g);
       box(1.1, 0.05, 0.8, 0x38bdf8, -1.4, 1.07, -1.6, g);
       cyl(0.18, 0.14, 0.25, 8, 0xf472b6, -0.9, 1.2, -1.2, g);
@@ -331,7 +359,6 @@ var World = (function () {
       box(0.6, 0.9, 0.35, 0x92400e, 1.7, 0.6, -2.0, g); // mimbar
     },
     makan: function (g) {
-      pavilion(g, 0xfecdd3, 0xd97706);
       table(g, 0, -1.2);
       [-0.7, 0, 0.7].forEach(function (x, i) {
         cyl(0.24, 0.18, 0.07, 8, 0xffffff, x, 0.84, -1.2, g);
@@ -339,7 +366,6 @@ var World = (function () {
       });
     },
     keluarga: function (g) {
-      pavilion(g, 0xe9d5ff, 0xdb2777);
       box(2.6, 0.5, 0.9, 0x0d9488, -0.4, 0.45, -1.7, g);
       box(2.6, 0.9, 0.25, 0x0f766e, -0.4, 0.9, -2.1, g);
       box(0.5, 0.5, 0.5, 0xef4444, 1.7, 0.4, -0.9, g);
@@ -422,6 +448,82 @@ var World = (function () {
     }
   };
 
+  // Home is one house with four rooms side by side, joined by inner doorways.
+  // The doors at the front and the back are next to each other in the family room.
+  var HOUSE = { z: 43, half: 12.8, back: -2.4, front: 2.7, door: 5.4, hall: 1.7 };
+  var ROOMS = [['kamar', -9.6, 0xbfdbfe], ['mandi', -3.2, 0x99f6e4], ['keluarga', 3.2, 0xe9d5ff], ['makan', 9.6, 0xfecdd3]];
+  var home = null;
+
+  function isRoom(id) { return ROOMS.some(function (r) { return r[0] === id; }); }
+  function indoors(x, z) {
+    return Math.abs(x) < HOUSE.half && z > HOUSE.z + HOUSE.back && z < HOUSE.z + HOUSE.front;
+  }
+
+  function buildHouse() {
+    var g = new T.Group();
+    g.position.set(0, 0, HOUSE.z);
+    scene.add(g);
+    var back = HOUSE.back, front = HOUSE.front, half = HOUSE.half, door = HOUSE.door;
+    var depth = front - back, middle = (front + back) / 2;
+
+    // A wall running left to right, leaving the doorway open.
+    function across(parent, z, from, to, color) {
+      var left = Math.min(to, door - 0.7), right = Math.max(from, door + 0.7);
+      if (left > from) box(left - from, 2.5, 0.2, color, (from + left) / 2, 1.25, z, parent);
+      if (to > right) box(to - right, 2.5, 0.2, color, (right + to) / 2, 1.25, z, parent);
+      if (door > from && door < to) {
+        box(1.4, 0.45, 0.2, color, door, 2.28, z, parent);
+        [-0.73, 0.73].forEach(function (dx) { box(0.14, 2.1, 0.3, 0x78350f, door + dx, 1.05, z, parent); });
+        box(1.6, 0.14, 0.3, 0x78350f, door, 2.1, z, parent);
+      }
+    }
+
+    box(half * 2 + 0.2, 0.15, depth + 0.2, 0xd6d3d1, 0, 0.07, middle, g);
+    for (var tx = -12; tx <= 12; tx += 1.6) box(0.03, 0.01, depth - 0.3, 0xa8a29e, tx, 0.151, middle, g);
+    ROOMS.forEach(function (r) {
+      across(g, back, r[1] - 3.2, r[1] + 3.2, r[2]);
+      [-2.3, 2.3].forEach(function (dx) {
+        if (Math.abs(r[1] + dx - door) > 1.4) win(g, r[1] + dx, 1.5, back, 0.9, 0.8);
+      });
+    });
+    // Outer side walls, with windows.
+    [-half, half].forEach(function (x) {
+      box(0.2, 2.5, depth, 0xfef3c7, x, 1.25, middle, g);
+      [-1.0, 1.1].forEach(function (z) { win(g, x, 1.45, z, 0.8, 0.85, true); });
+    });
+    // Inner walls: a doorway near the front leads to the next room.
+    [-6.4, 0, 6.4].forEach(function (x) {
+      box(0.2, 2.5, 0.9 - back, 0xfef3c7, x, 1.25, (back + 0.9) / 2, g);
+      box(0.2, 0.45, 1.6, 0xfef3c7, x, 2.28, 1.7, g);
+      box(0.2, 2.5, front - 2.5, 0xfef3c7, x, 1.25, (front + 2.5) / 2, g);
+      [0.9, 2.5].forEach(function (z) { box(0.3, 2.1, 0.14, 0x78350f, x, 1.05, z, g); });
+    });
+    [-half, half].forEach(function (x) {
+      [back, front].forEach(function (z) { box(0.34, 2.55, 0.34, 0x92400e, x, 1.27, z, g); });
+    });
+    [back - 0.35, front + 0.35].forEach(function (z) { box(1.8, 0.1, 0.55, 0x94a3b8, door, 0.05, z, g); });
+    box(0.1, 1.95, 0.72, 0xb45309, door - 0.7, 1.05, back - 0.45, g); // the back door stands open
+    bake(g);
+
+    var shell = new T.Group();
+    g.add(shell);
+    across(shell, front, -half, half, 0xfef3c7);
+    box(half * 2, 0.3, 0.06, 0x94a3b8, -half + (door - 0.7 + half) / 2, 0.3, front + 0.11, shell).scale.x = (door - 0.7 + half) / (half * 2);
+    box(0.1, 1.95, 0.72, 0xb45309, door - 0.7, 1.05, front + 0.45, shell); // the front door
+    box(0.06, 0.1, 0.1, 0xfbbf24, door - 0.63, 1.0, front + 0.7, shell);
+    [-11.4, -7.8, -4.9, -1.5, 1.5, 7.9, 11.2].forEach(function (x) {
+      win(shell, x, 1.4, front, 1.0, 0.85);
+      box(1.2, 0.16, 0.22, 0x92400e, x, 0.74, front + 0.21, shell);
+      [-0.4, 0, 0.4].forEach(function (dx, i) { box(0.16, 0.16, 0.16, [0xef4444, 0xfacc15, 0xf472b6][i], x + dx, 0.9, front + 0.21, shell); });
+    });
+    var width = half * 2 + 0.8;
+    box(width, 0.1, depth + 0.9, 0xfafaf9, 0, 2.54, middle, shell);
+    for (var i = 0; i < 6; i++) box(width - (i % 2) * 0.14, 0.24, depth + 0.85 - i * 0.95, 0xb91c1c, 0, 2.7 + i * 0.24, middle, shell);
+    box(width + 0.1, 0.12, 0.4, 0x78350f, 0, 4.06, middle, shell);
+    bake(shell);
+    home = { shell: shell };
+  }
+
   function addStation(s) {
     var g = new T.Group();
     g.position.set(s.x, 0, s.z);
@@ -434,8 +536,8 @@ var World = (function () {
     var height = s.id === 'salat' || s.id === 'mushola' ? 6.1 : 4.9;
     // The gate already carries the school's name board.
     if (!gate) signs.push({ sprite: sign(s.name, 0, height, -1.2, g), z: s.z - 1.2 });
-    var marker = box(0.34, 0.34, 0.34, 0xfbbf24, 0, 2.9, 2.6, g);
-    if (s.id !== 'jalan' && !gate) obstacles.push([s.x, s.z - 1.8, 1.6]); // no building to block on the crossing or in the gateway
+    var marker = box(0.34, 0.34, 0.34, 0xfbbf24, 0, 2.9, isRoom(s.id) ? 3.3 : 2.6, g);
+    if (s.id !== 'jalan' && !gate && !isRoom(s.id)) obstacles.push([s.x, s.z - 1.8, 1.6]); // no building to block on the crossing or in the gateway
     stations[s.id] = { id: s.id, x: s.x, z: s.z + 1.2, marker: marker, group: g };
   }
 
@@ -505,6 +607,30 @@ var World = (function () {
       var side = from.z < w ? -1 : 1;
       if (Math.abs(cross) >= WALL.gate - 0.5) aim = { x: 0, z: Math.abs(from.x) > 1.4 ? w + side * 1.2 : w - side * 1.4 };
     }
+    var inFrom = indoors(from.x, from.z), inTo = indoors(aim.x, aim.z);
+    var line = HOUSE.z + HOUSE.hall;
+    if (inFrom && inTo) {
+      // Another room: go along the line of the inner doorways.
+      if (Math.floor((from.x + HOUSE.half) / 6.4) !== Math.floor((aim.x + HOUSE.half) / 6.4)) {
+        if (Math.abs(from.z - line) > 0.3) return { x: from.x, z: line };
+        return { x: aim.x, z: line };
+      }
+      return aim;
+    }
+    if (inFrom !== inTo) {
+      var out = inFrom ? aim : from, inside = inFrom ? from : aim;
+      var rear = out.z < HOUSE.z;
+      var wallZ = HOUSE.z + (rear ? HOUSE.back : HOUSE.front), away = rear ? -1 : 1;
+      var porch = { x: HOUSE.door, z: wallZ + away * 0.9 }, hall = { x: HOUSE.door, z: wallZ - away * 0.9 };
+      var inDoorway = Math.abs(from.x - HOUSE.door) < 0.45 && Math.abs(from.z - wallZ) < 1.2;
+      if (inDoorway) return inFrom ? porch : hall;
+      if (inFrom) {
+        // Reach the room with the doors first, then step up to them.
+        if (from.x < 0.2 || from.x > 6.2) return { x: HOUSE.door, z: line };
+        return hall;
+      }
+      return around(from, porch);
+    }
     return around(from, aim);
   }
 
@@ -553,18 +679,20 @@ var World = (function () {
     box(60, 0.04, 4, 0x475569, 0, 0.04, 22);
     for (var x = -28; x <= 28; x += 4) box(1.6, 0.02, 0.18, 0xfef08a, x, 0.07, 22);
     for (var z = 20.5; z <= 23.6; z += 0.75) box(2.6, 0.02, 0.4, 0xffffff, 0, 0.08, z);
-    var path = mesh(new T.PlaneGeometry(3, 18), 0xe7d8b1, 0, 0.03, 29);
+    var path = mesh(new T.PlaneGeometry(3, 16), 0xe7d8b1, 0, 0.03, 29);
     path.rotation.x = -Math.PI / 2;
-    var floor = mesh(new T.PlaneGeometry(30, 20), 0xfde8c8, 0, 0.02, 40);
+    box(8.4, 0.03, 2.4, 0xe7d8b1, 2.7, 0.03, 37.4);
+    box(2.4, 0.03, 3, 0xe7d8b1, 5.4, 0.032, 39.2);
+    var floor = mesh(new T.PlaneGeometry(30, 14), 0xfde8c8, 0, 0.02, 43);
     floor.rotation.x = -Math.PI / 2;
     var yard = new T.Group();
     scene.add(yard);
-    fence(yard, -16, 28.5, -2.4, 28.5);
-    fence(yard, 2.4, 28.5, 16, 28.5);
-    fence(yard, -16, 28.5, -16, 50);
-    fence(yard, 16, 28.5, 16, 50);
+    fence(yard, -16, 36, -2, 36);
+    fence(yard, 2, 36, 16, 36);
+    fence(yard, -16, 36, -16, 50);
+    fence(yard, 16, 36, 16, 50);
     fence(yard, -16, 50, 16, 50);
-    [-6, 6].forEach(function (x) { planter(yard, x, 29.3); });
+    [-6, 11].forEach(function (x) { planter(yard, x, 36.8); });
     bake(yard);
     [-19, 19].forEach(function (side) { [30, 37, 44, 50].forEach(function (z2) { tree(side, z2); }); });
   }
@@ -602,6 +730,7 @@ var World = (function () {
     camera.position.set(0, 9, 14);
     buildGround();
     buildSchool();
+    buildHouse();
     stationList.forEach(addStation);
     arrow = new T.Group();
     [[0.66, -0.3], [0.46, -0.06], [0.26, 0.18], [0.1, 0.4]].forEach(function (s) { box(s[0], 0.14, 0.24, 0xf43f5e, 0, 0, s[1], arrow); });
@@ -643,6 +772,7 @@ var World = (function () {
     window.addEventListener('keydown', function (e) {
       if (e.key.indexOf('Arrow') === 0 && !frozen) e.preventDefault();
       keys[e.key.toLowerCase()] = true;
+      if (e.key === ' ' && !frozen) { e.preventDefault(); if (!e.repeat) hooks.jumped(startJump()); }
     });
     window.addEventListener('keyup', function (e) { keys[e.key.toLowerCase()] = false; });
     window.addEventListener('blur', function () { keys = {}; });
@@ -698,6 +828,8 @@ var World = (function () {
     if (player) {
       var p = player.root.position;
       animate(player, dt, moving);
+      hop(player, dt);
+      if (walking === frozen) { walking = !frozen; hooks.walk(walking); }
 
       // The teacher follows a few steps behind.
       var q = teacher.root.position;
@@ -729,6 +861,9 @@ var World = (function () {
           shell.visible = !(focus === id || inside);
         }
       });
+
+      // Also open when the child is far behind the house, so its roof does not fill the screen.
+      home.shell.visible = !(isRoom(focus) || indoors(p.x, p.z) || (p.z < HOUSE.z - 5.4 && p.z > 25 && Math.abs(p.x) < 16));
 
       frontWall.scale.y = p.z < WALL.front && p.z > WALL.front - 4.5 ? 0.3 : 1;
 
@@ -844,7 +979,8 @@ var World = (function () {
     portrait: portrait,
     spawn: spawn,
     on: function (name, fn) { hooks[name] = fn; },
-    freeze: function (on) { frozen = on; target = null; keys = {}; },
+    freeze: function (on) { if (on) endJump(); frozen = on; target = null; keys = {}; },
+    jump: startJump,
 
     // Walk up to a station and face the camera for an activity.
     enter: function (id) {
@@ -879,7 +1015,7 @@ var World = (function () {
     },
     leave: function () {
       // Step out of the bed first, or the child would stand inside the room's barrier.
-      if (inBed && player) player.root.position.set(stations[inBed].x, 0, stations[inBed].z + 1.4);
+      if (inBed && player) player.root.position.set(stations[inBed].x, 0, stations[inBed].z + (isRoom(inBed) ? 0.5 : 1.4));
       inBed = null;
       snore(null);
       focus = null;
@@ -918,10 +1054,12 @@ var World = (function () {
     // Put the child just in front of a place, for starting the day or walking on.
     goTo: function (id) {
       var s = stations[id];
-      player.root.position.set(s.x, 0, s.z + 2.6);
-      teacher.root.position.set(s.x + 1.7, 0, s.z + 2.9);
-      camera.position.set(s.x, 9.4, s.z + 12.2);
-      camera.userData.look = new T.Vector3(s.x, 0.4, s.z + 1.4);
+      // Rooms of the house: arrive inside; other places: just in front.
+      var ahead = isRoom(id) ? 0.5 : 2.6;
+      player.root.position.set(s.x, 0, s.z + ahead);
+      teacher.root.position.set(s.x + 1.7, 0, s.z + ahead + (isRoom(id) ? 0 : 0.3));
+      camera.position.set(s.x, 9.4, s.z + ahead + 9.6);
+      camera.userData.look = new T.Vector3(s.x, 0.4, s.z + ahead - 1.2);
     },
     scatter: function (items) {
       litter.forEach(function (l) { scene.remove(l.mesh); });

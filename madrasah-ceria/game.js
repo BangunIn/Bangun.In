@@ -58,8 +58,14 @@
   function findVoice() {
     voice = (synth ? synth.getVoices() : []).filter(function (v) { return /^(id|in)([-_]|$)/i.test(v.lang); })[0] || null;
   }
+  var speech = 0;       // counts sentences; a read-aloud stops when another one starts
+  var lastTold = '';    // the instruction the "Ulangi" button repeats
+
   // done() runs when the sentence finishes; a timer covers browsers that never say so.
   function say(text, done) {
+    speech++;
+    // Without this the voice reads out the names of the emoji.
+    text = text.replace(/[\u{1F000}-\u{1FAFF}\u2190-\u2BFF\uFE0F\u200D]/gu, '').trim();
     var finished = false, fallback;
     function end() {
       if (finished) return;
@@ -86,6 +92,42 @@
       fallback = setTimeout(check, 2500 + text.length * 110);
     }
   }
+  // ---- children who cannot read yet ----------------------------------------
+
+  function little() { return save.level.indexOf('tk') === 0; }
+
+  // An instruction worth repeating.
+  function tell(text) {
+    lastTold = text;
+    say(text);
+  }
+
+  // Says the sentence, then reads every choice while lighting up its button.
+  function readAloud(intro, buttons) {
+    lastTold = intro;
+    function mark(on) { buttons.forEach(function (b, i) { b.classList.toggle('speaking', i === on); }); }
+    function step(n) {
+      mark(n);
+      if (n >= buttons.length) return;
+      var mine;
+      say((n ? 'atau, ' : '') + buttons[n].textContent, function () {
+        // Stop when something else was said or the card was closed.
+        if (speech !== mine || !buttons[n].isConnected || $('panel').hidden) { mark(-1); return; }
+        step(n + 1);
+      });
+      mine = speech;
+    }
+    mark(-1);
+    var first;
+    say(intro, function () { if (speech === first && !$('panel').hidden) step(0); });
+    first = speech;
+  }
+
+  // A speaker button on a card, for hearing it once more.
+  function againButton(p, fn) {
+    el('button', '🔊 Dengar lagi', p, 'again').addEventListener('click', fn);
+  }
+
   function jingle(freqs) {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !sound) return;
@@ -205,7 +247,8 @@
     var text = 'Sekarang pukul ' + a.time + ', waktunya ' + a.name + '.';
     if (a.asleep) { lieDown(a); talk(text + ' Kamu masih tidur, tekan tombol untuk bangun.'); }
     else talk(text + ' Ikuti panah merah.');
-    say(text);
+    if (!little()) say(text);
+    else tell(text + (a.asleep ? ' Kamu masih tidur. Tekan tombol kuning yang ada jarinya, untuk bangun.' : ' Ikuti panah merah.'));
   }
 
   // The day starts in bed: the child cannot walk until woken.
@@ -258,6 +301,7 @@
   }
   function closePanel() {
     $('panel').hidden = true;
+    speech++;
     if (synth) synth.cancel();
     World.scatter([]);
     current = null;
@@ -394,9 +438,11 @@
     el('div', q.q, p);
     el('div', q.show, p, 'show');
     var row = el('div', undefined, p, 'row');
+    var choices = [];
     // The youngest get two choices.
     shuffle([q.a].concat(current.s.easy ? shuffle(q.o).slice(0, 1) : q.o)).forEach(function (option) {
       var b = el('button', option, row);
+      choices.push(b);
       b.addEventListener('click', function () {
         if (current.locked) return;
         if (option !== q.a) { wrong(b); return; }
@@ -414,9 +460,9 @@
       });
     });
     current.note = el('p', '', p, 'done');
-    var again = el('button', '🔊 Dengar lagi', p);
-    again.addEventListener('click', function () { say(q.q); });
-    say(first ? current.s.hello + ' ' + q.q : q.q);
+    var intro = first ? current.s.hello + ' ' + q.q : q.q;
+    againButton(p, function () { if (little()) readAloud(q.q, choices); else say(q.q); });
+    if (little()) readAloud(intro, choices); else say(intro);
   }
 
   function sequence() {
@@ -427,18 +473,44 @@
     current.note = el('p', '', p, 'done');
     var row = el('div', undefined, p, 'row');
     var buttons = [];
-    // TK A sees which movement comes next.
+    var activity = current;
+    var timer = null;
+    // A finger on the movement that comes next.
+    function point() {
+      buttons.forEach(function (x) {
+        var next = x.step === s.steps[current.i];
+        x.b.classList.toggle('hint', next);
+        // On a low screen the card scrolls; bring the finger into view.
+        if (next && little() && x.b.scrollIntoView) x.b.scrollIntoView({ block: 'nearest' });
+      });
+    }
+    // TK A sees it at once; TK B after a mistake or a few seconds without a tap.
     function hint() {
-      if (!s.guide) return;
-      buttons.forEach(function (x) { x.b.classList.toggle('hint', x.step === s.steps[current.i]); });
+      clearTimeout(timer);
+      buttons.forEach(function (x) { x.b.classList.remove('hint'); });
+      if (s.guide) { point(); return; }
+      if (!little()) return;
+      var at = current.i;
+      timer = setTimeout(function () {
+        if (current !== activity || current.i !== at || current.locked || $('panel').hidden) return;
+        point();
+        tell('Tekan ' + s.steps[at][1] + '.');
+      }, 7000);
     }
     shuffle(s.steps).forEach(function (step) {
-      var b = el('button', step[0] + ' ' + step[1], row);
+      var b = el('button', undefined, row, 'step');
+      // The picture and the name are separate so that kindergarten can show a big picture.
+      el('span', step[0], b, 'ico');
+      el('span', ' ' + step[1], b);
       buttons.push({ b: b, step: step });
       b.addEventListener('click', function () {
         if (current.locked) return;
         // Compare labels, because two steps may share the same pose (two prostrations).
-        if (step !== s.steps[current.i]) { wrong(b); return; }
+        if (step !== s.steps[current.i]) {
+          wrong(b);
+          if (little()) point();
+          return;
+        }
         b.disabled = true;
         b.classList.add('right');
         current.i++;
@@ -451,7 +523,11 @@
         // A short prayer, when the step has one, is read out after its name.
         var spoken = step[1] + (step[3] ? '. ' + step[3] : '');
         if (step[3]) current.note.textContent = '🤲 ' + step[3];
-        if (current.i < current.total) { say(spoken); return; }
+        if (current.i < current.total) {
+          if (s.guide) spoken += '. Sekarang tekan ' + s.steps[current.i][1];
+          tell(spoken);
+          return;
+        }
         current.locked = true;
         var praise = pick(PRAISE);
         popup('🎉 ' + praise);
@@ -459,8 +535,11 @@
         say(spoken + '. ' + praise, later(finish));
       });
     });
+    var intro = s.hello;
+    if (little()) intro += ' Tekan gambarnya satu per satu, sesuai urutan.' + (s.guide ? ' Mulai dengan ' + s.steps[0][1] + '.' : '');
     hint();
-    say(s.hello);
+    againButton(p, function () { say(current.i ? 'Tekan ' + s.steps[current.i][1] + '.' : intro); });
+    tell(intro);
   }
 
   function litterHunt(s) {
@@ -469,7 +548,7 @@
     current.total = items.length;
     World.scatter(items);
     talk(s.hello + ' (' + items.length + ' sampah)');
-    say(s.hello);
+    tell(s.hello + (little() ? ' Ketuk sampahnya, supaya kamu berjalan ke sana.' : ''));
   }
 
   function sortItem(item, left) {
@@ -480,8 +559,10 @@
     el('div', 'Masuk tempat sampah yang mana?', p);
     var row = el('div', undefined, p, 'row');
     var locked = false;
+    var bins = [];
     [['🟢 Organik', true], ['🟡 Anorganik', false]].forEach(function (bin) {
       var b = el('button', bin[0], row);
+      bins.push(b);
       b.addEventListener('click', function () {
         if (locked) return;
         if (bin[1] !== item.organic) { wrong(b); return; }
@@ -500,7 +581,10 @@
     });
     current.note = el('p', '', p, 'done');
     // Closing the card ends the whole hunt, so no litter is left half sorted.
-    say(item.n + '. Masuk tempat sampah yang mana?');
+    var ask = item.n + '. Masuk tempat sampah yang mana?';
+    function hear() { if (little()) readAloud(ask, bins); else say(ask); }
+    againButton(p, hear);
+    hear();
   }
 
   function finish() {
@@ -516,11 +600,11 @@
     if (next) el('p', 'Berikutnya pukul ' + next.time + ': ' + next.icon + ' ' + next.name + ' (' + next.phase + ')', p);
     var row = el('div', undefined, p, 'row');
     el('button', '🚶 Jalan sendiri', row).addEventListener('click', function () { closePanel(); announce(); });
-    if (next) el('button', '▶ Lanjut', row).addEventListener('click', function () { begin(next); });
+    if (next) el('button', '▶ Lanjut', row, little() ? 'hint' : '').addEventListener('click', function () { begin(next); });
     else {
       var index = DATA.days.map(function (d) { return d.id; }).indexOf(save.day);
       var tomorrow = DATA.days[(index + 1) % DATA.days.length];
-      el('button', '🌅 Lanjut ke hari ' + tomorrow.name, row).addEventListener('click', function () {
+      el('button', '🌅 Lanjut ke hari ' + tomorrow.name, row, little() ? 'hint' : '').addEventListener('click', function () {
         // A new week starts clean.
         DATA.routineFor(tomorrow.id, save.level, save.week).forEach(function (x) { delete save.done[x.id]; });
         startDay(tomorrow.id);
@@ -529,13 +613,16 @@
     current = null;
     World.pose(a.steps && a.steps[a.steps.length - 1][2] === 'tidur' ? 'tidur' : 'senang');
     jingle([523, 659, 784, 1047, 784, 1047]);
-    say(next ? 'Hebat! Berikutnya, ' + next.name + '.' : 'Alhamdulillah, semua kegiatan hari ini selesai. Selamat tidur!');
+    var tap = little() ? ' Tekan tombol yang ada jarinya.' : '';
+    tell(next ? 'Hebat! Berikutnya, ' + next.name + '.' + tap : 'Alhamdulillah, semua kegiatan hari ini selesai. Selamat tidur!');
   }
 
   // ---- start ---------------------------------------------------------------
 
   function play() {
     persist();
+    // Bigger buttons, pointing fingers and the repeat button for kindergarten.
+    document.body.classList.toggle('little', little());
     var friends = DATA.kids.filter(function (k, i) { return i !== save.kid; }).slice(0, 4).map(function (k) { return sized(k.look); });
     World.spawn(sized(DATA.kids[save.kid].look), DATA.teachers[save.teacher].look, friends);
     $('start').hidden = true;
@@ -569,9 +656,14 @@
     if (near) {
       $('enter').textContent = near.icon + ' ' + near.name + ' (' + near.time + ')';
       talk(near.hello);
+      // Do not talk over the announcement that was just started.
+      if (little() && !(synth && synth.speaking)) tell(near.name + '. Tekan tombol kuning.');
     } else talk(next ? 'Waktunya ' + next.name + '. Ikuti panah merah.' : '');
   });
   World.on('litter', function (item, left) { sortItem(item, left); });
+  function hopSound(started) { if (started) jingle([392, 659]); }
+  World.on('walk', function (on) { $('jump').hidden = !on; });
+  World.on('jumped', hopSound);
 
   $('play').addEventListener('click', play);
   $('about').addEventListener('click', aboutPanel);
@@ -583,6 +675,9 @@
   });
   $('zoomIn').addEventListener('click', function () { World.zoom(1 / 1.25); this.blur(); });
   $('zoomOut').addEventListener('click', function () { World.zoom(1.25); this.blur(); });
+  // pointerdown, not click, so the hop starts the moment a finger touches the button.
+  $('jump').addEventListener('pointerdown', function (e) { e.preventDefault(); hopSound(World.jump()); });
+  $('repeat').addEventListener('click', function () { say(lastTold); this.blur(); });
   $('soundBtn').addEventListener('click', function () {
     sound = !sound;
     this.textContent = sound ? '🔊' : '🔇';
