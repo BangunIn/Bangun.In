@@ -12,7 +12,9 @@ var World = (function () {
   var obstacles = [];
   var stations = {};
   var walkers = [];
-  var player = null, teacher = null, arrow = null;
+  var player = null, arrow = null;
+  // Adults are only in the scene while they do something together with the child.
+  var adults = [], mirror = false;
   var goalId = null;         // place of the next routine activity
   var hemi, sun;
   var target = null;         // tap-to-walk destination
@@ -168,7 +170,7 @@ var World = (function () {
     root.scale.setScalar(c.scale || 1);
     return {
       root: root, body: body, hips: hips, torso: torso, head: head,
-      arms: [arm(-1), arm(1)], legs: [leg(-1), leg(1)], phase: 0, pose: null, held: null, look: c
+      arms: [arm(-1), arm(1)], legs: [leg(-1), leg(1)], phase: 0, pose: null, held: null, sit: null, stool: null, look: c
     };
   }
 
@@ -305,8 +307,11 @@ var World = (function () {
       ch.salam = (ch.salam || 0) + dt;
       head = ch.salam < 1.3 ? -1.25 : ch.salam < 2.6 ? 1.25 : 0;
     } else ch.salam = 0;
-    ease(ch.hips.position, 'y', p[0], k);
+    // On a chair the hips rest at seat height whatever the size of the person.
+    ease(ch.hips.position, 'y', ch.sit === null ? p[0] : ch.sit === 'lantai' ? 0.2 : ch.sit / ch.root.scale.y, k);
     ease(ch.body.rotation, 'x', p[8] || 0, k);
+    // Asleep on the right side, as is the manner.
+    ease(ch.body.rotation, 'y', ch.pose === 'tidur' ? -Math.PI / 2 : 0, k);
     ease(ch.body.position, 'y', p[9] || 0, k);
     ease(ch.torso.rotation, 'x', p[1], k);
     ease(ch.head.rotation, 'y', head, k);
@@ -317,8 +322,10 @@ var World = (function () {
       ease(ch.arms[i].shoulder.rotation, 'z', rest ? 0 : -side * p[4], k);
       ease(ch.arms[i].elbow.rotation, 'x', rest ? 0 : p[3], k);
       ease(ch.arms[i].elbow.rotation, 'z', rest ? 0 : -side * (p[10] || 0), k);
-      ease(ch.legs[i].thigh.rotation, 'x', p[5] - side * swing, k);
-      ease(ch.legs[i].knee.rotation, 'x', p[6], k);
+      // Sitting replaces only the legs, so the arms can still eat, drink or hold a book.
+      var seated = ch.sit !== null;
+      ease(ch.legs[i].thigh.rotation, 'x', seated ? -1.55 : p[5] - side * swing, k);
+      ease(ch.legs[i].knee.rotation, 'x', seated ? (ch.sit === 'lantai' ? 3.05 : 1.55) : p[6], k);
     });
     if (!ch.held) return;
     // A glass or a dipper stays level however the arm is turned.
@@ -764,6 +771,7 @@ var World = (function () {
     g.add(labels);
     [['Kamar Tidur', -6.6, 36.2], ['Ayah Bunda', -1.9, 36.2], ['Dapur', 2.9, 36.2], ['Kamar Mandi', 7.1, 36.2],
       ['Ruang Keluarga', -6.1, 41.2], ['Ruang Tamu', 0, 41.2], ['Ruang Makan', 6, 41.2]].forEach(function (r) { label(r[0], r[1], r[2], labels); });
+    labels.children.forEach(function (l) { l.scale.multiplyScalar(0.6); });
     var name = sign('Rumahku', 0, 5.8, middle, g);
     home = { shell: shell, labels: labels, name: name };
   }
@@ -1069,6 +1077,14 @@ var World = (function () {
     stationList.forEach(addStation);
     arrow = new T.Group();
     [[0.66, -0.3], [0.46, -0.06], [0.26, 0.18], [0.1, 0.4]].forEach(function (s) { box(s[0], 0.14, 0.24, 0xf43f5e, 0, 0, s[1], arrow); });
+    // The arrow is the only guidance, so it is large and never hidden behind walls or furniture.
+    arrow.scale.setScalar(2);
+    arrow.children.forEach(function (m) {
+      m.material = m.material.clone();
+      m.material.depthTest = false;
+      m.castShadow = m.receiveShadow = false;
+      m.renderOrder = 10;
+    });
     scene.add(arrow);
     resize();
     window.addEventListener('resize', resize);
@@ -1165,14 +1181,8 @@ var World = (function () {
       hop(player, dt);
       if (walking === frozen) { walking = !frozen; hooks.walk(walking); }
 
-      // The teacher follows a few steps behind.
-      var q = teacher.root.position;
-      var follow = !frozen && Math.hypot(p.x - q.x, p.z - q.z) > 2.2;
-      // Left far behind (stuck behind a wall), the adult catches up at once.
-      if (follow && Math.hypot(p.x - q.x, p.z - q.z) > 9) q.set(blocked(p.x + 1.4, p.z + 0.3) ? p.x : p.x + 1.4, 0, blocked(p.x + 1.4, p.z + 0.3) ? p.z : p.z + 0.3);
-      var lead = follow && route(q, p.x, p.z, 'adult');
-      if (follow) step(teacher, lead.x - q.x, lead.z - q.z, SPEED * 0.85 * dt);
-      animate(teacher, dt, follow);
+      // Adults do not tag along; they only move when they share the activity.
+      adults.forEach(function (ad) { if (ad.root.visible) animate(ad, dt, false); });
 
       var near = null, next = stations[goalId] || null;
       Object.keys(stations).forEach(function (id) {
@@ -1208,7 +1218,9 @@ var World = (function () {
       if (arrow.visible) {
         var head = route(p, next.x, next.z, 'arrow');
         var angle = Math.atan2(head.x - p.x, head.z - p.z);
-        arrow.position.set(p.x + Math.sin(angle) * 1.1, 0.25, p.z + Math.cos(angle) * 1.1);
+        // It slides forwards and back to show the way.
+        var reach = 1.5 + Math.sin(t * 6) * 0.25;
+        arrow.position.set(p.x + Math.sin(angle) * reach, 0.5, p.z + Math.cos(angle) * reach);
         arrow.rotation.y = angle;
       }
 
@@ -1281,7 +1293,8 @@ var World = (function () {
   // ---- public API ---------------------------------------------------------
 
   // Renders one character to an image for the selection cards.
-  function portrait(config) {
+  // A small picture of a character, optionally doing something: o = { pose, thing, sit, turn }.
+  function portrait(config, o) {
     var r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
     r.setSize(192, 256);
     var s = new T.Scene();
@@ -1289,6 +1302,13 @@ var World = (function () {
     var ch = makeCharacter(config);
     ch.root.rotation.y = 0.35;
     s.add(ch.root);
+    if (o) {
+      ch.root.rotation.y = o.turn === undefined ? 0.6 : o.turn;
+      ch.sit = o.sit === undefined ? null : o.sit;
+      ch.pose = o.pose || null;
+      hold(ch, o.thing, o.pose && POSES[o.pose] ? POSES[o.pose][11] : 0);
+      animate(ch, 1, false);
+    }
     var cam = new T.PerspectiveCamera(32, 0.75, 0.1, 20);
     var k = config.scale || 1;
     cam.position.set(0, 1.3 * k, 4.2 * k);
@@ -1300,13 +1320,46 @@ var World = (function () {
     return url;
   }
 
+  function stool() {
+    var g = new T.Group();
+    box(0.55, 0.1, 0.55, 0xb45309, 0, 0.6, 0, g);
+    [-0.2, 0.2].forEach(function (x) { [-0.2, 0.2].forEach(function (z) { box(0.08, 0.55, 0.08, 0x78350f, x, 0.28, z, g); }); });
+    scene.add(g);
+    return g;
+  }
+  // sit: null stands, 'lantai' sits on the floor, a number is the height of the hips on a seat.
+  function seat(ch, sit, withStool) {
+    ch.sit = sit === undefined ? null : sit;
+    if (withStool && !ch.stool) ch.stool = stool();
+    if (ch.stool) {
+      ch.stool.visible = !!withStool;
+      var a = ch.root.rotation.y;
+      ch.stool.rotation.y = a;
+      ch.stool.position.set(ch.root.position.x - Math.sin(a) * 0.08, 0, ch.root.position.z - Math.cos(a) * 0.08);
+    }
+  }
+  // o: x, z, turn, sit, stool, pose, thing. Jumps straight into the pose instead of easing from the last one.
+  function put(ch, o) {
+    ch.root.visible = true;
+    ch.root.position.set(o.x, 0, o.z);
+    ch.root.rotation.y = o.turn || 0;
+    seat(ch, o.sit, o.stool);
+    ch.pose = o.pose || null;
+    ch.salam = 0;
+    hold(ch, o.thing, o.pose && POSES[o.pose] ? POSES[o.pose][11] : 0);
+    animate(ch, 1, false);
+  }
+  function hideAdults() {
+    mirror = false;
+    adults.forEach(function (a) { a.root.visible = false; a.sit = null; if (a.stool) a.stool.visible = false; });
+  }
+
   function spawn(kidConfig, teacherConfig, friends) {
-    [player, teacher].concat(walkers.map(function (w) { return w.ch; })).forEach(function (c) { if (c) scene.remove(c.root); });
+    [player].concat(adults, walkers.map(function (w) { return w.ch; })).forEach(function (c) { if (!c) return; scene.remove(c.root); if (c.stool) scene.remove(c.stool); });
+    adults = [];
     player = makeCharacter(kidConfig);
-    teacher = makeCharacter(teacherConfig);
     player.root.position.set(0, 0, 5);
-    teacher.root.position.set(1.6, 0, 5.5);
-    scene.add(player.root, teacher.root);
+    scene.add(player.root);
     walkers = friends.map(function (f, i) {
       var ch = makeCharacter(f);
       ch.root.position.set(-5 + i * 2.5, 0, -2 + (i % 2) * 3);
@@ -1331,8 +1384,8 @@ var World = (function () {
       this.freeze(true);
       focus = id;
       player.root.position.set(s.x, 0, s.z);
-      teacher.root.position.set(s.x - (isRoom(id) ? 1.4 : 1.9), 0, s.z - 0.4);
-      teacher.root.rotation.y = 0.5;
+      hideAdults();
+      seat(player, null);
       player.root.rotation.y = 0;
       camera.position.set(s.x + 0.6, 5.2, s.z + 5.8);
       camera.userData.look = new T.Vector3(s.x, 0.7, s.z);
@@ -1352,43 +1405,63 @@ var World = (function () {
       if (stage === 'tidur') p.set(s.x + 0.8, 0, s.z - 2.1);
       else if (stage === 'duduk') p.set(s.x, 0.6, s.z - 1.9);
       else p.set(s.x, 0, stage === 'rapikan' ? s.z - 0.9 : s.z);
-      teacher.root.position.set(s.x + 1.7, 0, s.z + 0.6);
-      teacher.root.rotation.y = -0.9;
+      seat(player, null);
       // Already lying when first seen, not falling onto the bed.
       if (wasStage) animate(player, 1, false);
     },
     leave: function () {
-      // Step out of the bed first, or the child would stand inside the room's barrier.
-      if (inBed && player) player.root.position.set(stations[inBed].x, 0, stations[inBed].z + (isRoom(inBed) ? 0.5 : 1.4));
+      // Get up from the chair or bed and stand at the place's own spot, ready to walk on.
+      var from = stations[focus || inBed];
+      if (from && player) player.root.position.set(from.x, 0, from.z);
       inBed = null;
       snore(null);
       focus = null;
       nearId = null;
-      if (player) { player.pose = null; hold(player, null); }
+      hideAdults();
+      if (player) { player.pose = null; hold(player, null); seat(player, null); }
       this.freeze(false);
     },
     // side = true turns the child sideways so prayer movements read clearly.
     // thing: what the child holds while doing it, for example 'gelas'.
     pose: function (name, side, thing) {
+      // Nobody jumps up from a meal or a lesson to cheer.
+      if (name === 'senang' && player.sit !== null) return;
+      // Prayer is prayed standing from the floor, not from a chair.
+      if (name === 'tidur' || name === 'rapi') seat(player, null);
       player.pose = name;
       player.salam = 0;
       hold(player, thing, name && POSES[name] ? POSES[name][11] : 0);
       if (name === 'tidur' && focus) inBed = focus;
       if (name === 'tidur' && focus) player.root.position.set(stations[focus].x + 0.8, 0, stations[focus].z - 2.1);
-      player.root.rotation.y = name === 'tidur' ? Math.PI / 2 : side ? Math.PI / 2 * 0.8 : 0;
+      // Someone sitting stays turned the way the seat faces.
+      if (name === 'tidur' || side || player.sit === null) player.root.rotation.y = name === 'tidur' ? Math.PI / 2 : side ? Math.PI / 2 * 0.8 : 0;
+      // In a congregation the adult moves together with the child.
+      if (mirror) adults.forEach(function (a) {
+        if (!a.root.visible) return;
+        a.pose = name;
+        a.salam = 0;
+        hold(a, thing, name && POSES[name] ? POSES[name][11] : 0);
+        a.root.rotation.y = player.root.rotation.y;
+      });
     },
+    // Put the child somewhere during an activity, for example on a chair or at the front door.
+    place: function (o) { snore(null); put(player, o); player.root.position.y = 0; },
+    // The adults who share this activity; an empty list leaves the child alone.
+    company: function (list, together) {
+      hideAdults();
+      list.forEach(function (o, i) {
+        if (!adults[i] || adults[i].look !== o.look) {
+          if (adults[i]) { scene.remove(adults[i].root); if (adults[i].stool) scene.remove(adults[i].stool); }
+          adults[i] = makeCharacter(o.look);
+          scene.add(adults[i].root);
+        }
+        put(adults[i], o);
+      });
+      mirror = !!together;
+    },
+    turn: function (angle) { player.root.rotation.y = angle; },
+    spot: function (id) { return { x: stations[id].x, z: stations[id].z }; },
     goal: function (id) { goalId = id; },
-    // Swap the adult who follows the child (teacher at school, parents at home).
-    companion: function (config) {
-      // No adult at all on the walk to and from school.
-      if (!config) { teacher.root.visible = false; return; }
-      var next = makeCharacter(config);
-      next.root.position.copy(teacher.root.position);
-      next.root.rotation.copy(teacher.root.rotation);
-      scene.remove(teacher.root);
-      teacher = next;
-      scene.add(next.root);
-    },
     // Sky and light follow the in-game hour.
     sky: function (hour) {
       var color = hour < 5.5 ? 0x312e81 : hour < 7 ? 0xfbcfe8 : hour < 15 ? 0x7dd3fc : hour < 17.5 ? 0xfdba74 : hour < 18.5 ? 0xa78bfa : 0x1e1b4b;
@@ -1404,7 +1477,7 @@ var World = (function () {
       // Rooms of the house: arrive inside; other places: just in front.
       var ahead = isRoom(id) ? 0.5 : 2.6;
       player.root.position.set(s.x, 0, s.z + ahead);
-      teacher.root.position.set(s.x + (isRoom(id) ? 1.2 : 1.7), 0, s.z + ahead - (isRoom(id) ? 0 : 0.3));
+      hideAdults();
       camera.position.set(s.x, 9.4, s.z + ahead + 9.6);
       camera.userData.look = new T.Vector3(s.x, 0.4, s.z + ahead - 1.2);
     },
@@ -1421,7 +1494,7 @@ var World = (function () {
     // Put the child back in the yard, facing the camera.
     toYard: function () {
       player.root.position.set(0, 0, 2.5);
-      teacher.root.position.set(1.8, 0, 2.8);
+      hideAdults();
     }
   };
 })();

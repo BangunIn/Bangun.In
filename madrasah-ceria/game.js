@@ -150,7 +150,7 @@
     void p.offsetWidth; // restart the animation
     p.classList.add('show');
   }
-  function talk(text) { $('talk').textContent = !text ? '' : companion === 'sendiri' ? text : speakerName() + ': ' + text; }
+  function talk(text) { $('talk').textContent = !text ? '' : companion ? speakerName() + ': ' + text : text; }
 
   // ---- daily routine -------------------------------------------------------
 
@@ -176,7 +176,7 @@
   function showResume() {
     var next = goal(), started = routine.some(function (a) { return save.done[a.id]; });
     $('resume').hidden = !(next && started);
-    if (next) $('resume').textContent = '⏩ Lanjutkan dari ' + next.time + ' ' + next.name;
+    if (next) $('resume').textContent = '⏩ Lanjutkan dari ' + next.name;
   }
   // Weekly themes are only for kindergarten.
   function showWeek() { $('weekRow').hidden = save.level.indexOf('tk') !== 0; }
@@ -226,44 +226,135 @@
     World.goTo((goal() || routine[0]).place);
     announce();
   }
-  var companion = 'guru';
+  // Who speaks: the first adult sharing the activity, or nobody when the child is alone.
+  var companion = null;
+  var cardNo = 0; // changes whenever a card opens or closes, so old timers stop
 
   function goal() { return routine.filter(function (a) { return !save.done[a.id]; })[0] || null; }
   function speakerName() { return companion === 'guru' ? teacherName() : DATA.parents[companion].name; }
+  function adultLook(who) { return who === 'guru' ? DATA.teachers[save.teacher].look : DATA.parents[who].look; }
   function minutes(time) { var t = time.split(':'); return Number(t[0]) * 60 + Number(t[1]); }
 
   // Moves the game clock, sky and companion to the given activity.
   function setTime(a) {
-    $('clock').textContent = '🕐 ' + dayName() + ' ' + a.time + ' · ' + a.phase;
+    $('clock').textContent = '📅 ' + dayName() + ' · ' + a.phase;
     World.sky(minutes(a.time) / 60);
-    companion = a.with;
-    World.companion(companion === 'sendiri' ? null :
-      companion === 'guru' ? DATA.teachers[save.teacher].look : DATA.parents[companion].look);
+    companion = a.bareng[0] || null;
   }
 
-  // Points the arrow at the next activity and announces it.
+  // Seats the child and places the adults who share the activity, the way it is really done.
+  function stage(a) {
+    var at = World.spot(a.place), child = null, list = [], together = false;
+    function who(i, o) { if (a.bareng[i]) { o.look = adultLook(a.bareng[i]); list.push(o); } }
+    var praying = !!a.rakaat, side = Math.PI / 2 * 0.8;
+    if (a.place === 'makan') {
+      // Everyone eats sitting at the table, with the right hand.
+      child = { x: 5.35, z: 41.3, sit: 0.74 };
+      who(0, { x: 7.3, z: 42.3, turn: -1.2, sit: 0.74, stool: true, pose: 'suap', thing: 'sendok' });
+      who(1, { x: 6.65, z: 41.3, sit: 0.74, pose: 'suap', thing: 'sendok' });
+    } else if (praying) {
+      var girl = !!DATA.kids[save.kid].look.hijab;
+      var woman = a.bareng[0] && !!adultLook(a.bareng[0]).hijab;
+      // Step in from the doorway so the whole row is inside the mosque.
+      at = { x: at.x, z: at.z - 0.6 };
+      World.place({ x: at.x, z: at.z, turn: side });
+      if (woman && !girl) {
+        // A woman does not lead a boy in prayer: the teacher only sits by and watches.
+        who(0, { x: at.x - 1.3, z: at.z - 0.3, turn: side, sit: 'lantai', pose: 'duduk' });
+      } else {
+        // A girl stands behind a man who leads; otherwise the child stands at the leader's right.
+        who(0, girl && !woman ? { x: at.x + 1.1, z: at.z + 0.35, turn: side, pose: 'berdiri' }
+          : { x: at.x + 0.25, z: at.z - 0.95, turn: side, pose: 'berdiri' });
+        together = true;
+      }
+    } else if (a.name === 'Belajar Malam' || a.name === 'Silaturahmi Keluarga') {
+      child = { x: -7.0, z: 41.85, sit: 0.8 };
+      who(0, { x: -6.1, z: 41.85, sit: 0.8, pose: 'doa' });
+      who(1, { x: -7.85, z: 41.85, sit: 0.8, pose: 'doa' });
+    } else if ((a.place === 'salat' || a.place === 'mushola') && a.name !== 'Infaq Jumat') {
+      // Reciting and listening at the mosque is done sitting on the floor.
+      var reads = lookFor(a)[1];
+      child = { x: at.x, z: at.z, sit: 'lantai' };
+      who(0, { x: at.x - 1.2, z: at.z - 0.2, turn: 0.4, sit: 'lantai', pose: 'duduk', thing: reads });
+    } else if (/Salam Pagi|Siapkan Tas|Pulang Sekolah/.test(a.name)) {
+      // Greeting and saying goodbye face to face, close enough to kiss the hand.
+      child = { x: at.x, z: at.z, turn: -1.05 };
+      who(0, { x: at.x - 1.0, z: at.z, turn: 1.05, pose: 'sodor' });
+      who(1, { x: at.x - 1.9, z: at.z - 0.5, turn: 1.05 });
+      current.face = child.turn;
+    } else if (a.place === 'iqra' || a.place === 'angka' || a.place === 'kantin') {
+      child = { x: at.x, z: at.z, turn: 0.65, sit: 0.74, stool: true };
+      who(0, { x: at.x - 1.9, z: at.z - 0.4, turn: 0.5 });
+    } else {
+      var room = a.place === 'keluarga';
+      who(0, { x: at.x - (room ? 1.4 : 1.9), z: at.z - 0.3, turn: 0.4 });
+      who(1, { x: at.x + 1.4, z: at.z - 0.3, turn: -0.4 });
+      // Exercise is done along with the child.
+      together = /Senam|Olahraga/.test(a.name);
+    }
+    if (child) World.place(child);
+    World.company(list, together);
+  }
+
+  // Some movements belong somewhere else than where the activity started.
+  function goSpot(spot) {
+    var room = World.spot('kamar'), bath = World.spot('mandi'), bunda = adultLook('bunda');
+    var here = { kamar: { x: room.x, z: room.z }, mandi: { x: bath.x, z: bath.z }, kasur: { x: room.x, z: room.z - 1.6, turn: 0.9, sit: 0.74 },
+      teras: { x: -0.5, z: 47, turn: 1.05 }, salim: { x: -7.3, z: 38.7, turn: 1.05 } }[spot];
+    World.place(here);
+    // Mother answers the greeting at the door and takes the child's hand in the morning.
+    World.company(spot === 'salim' ? [{ look: bunda, x: -6.3, z: 38.7, turn: -1.05, pose: 'sodor' }] :
+      spot === 'teras' ? [{ look: bunda, x: 0.7, z: 47, turn: -1.05, pose: 'sapa' }] : []);
+    return here;
+  }
+
+  // Only the arrow shows where to go next; the child walks there at their own pace.
   function announce() {
     var a = goal();
-    if (!a) {
-      World.goal(null);
-      talk('Alhamdulillah, hari ini selesai. Selamat tidur, ' + kidName() + '!');
-      return;
-    }
+    if (!a) { World.goal(null); return; }
     setTime(a);
     World.goal(a.place);
-    var text = 'Sekarang pukul ' + a.time + ', waktunya ' + a.name + '.';
-    if (a.asleep) { lieDown(a); talk(text + ' Kamu masih tidur, tekan tombol untuk bangun.'); }
-    else talk(text + ' Ikuti panah merah.');
-    if (!little()) say(text);
-    else tell(text + (a.asleep ? ' Kamu masih tidur. Tekan tombol kuning yang ada jarinya, untuk bangun.' : ' Ikuti panah merah.'));
+    talk('');
+    lastTold = '';
+    if (a.asleep) lieDown(a);
   }
 
   // The day starts in bed: the child cannot walk until woken.
   function lieDown(a) {
     World.bed(a.place, 'tidur');
+    offer(a);
+  }
+
+  // [pose, thing, sit] for the picture of an activity.
+  function pictureOf(a) {
+    if (a.rakaat) return ['takbir'];
+    if (/Wudhu/.test(a.name)) return ['cuci', 'air'];
+    if (/Mandi/.test(a.name)) return ['siram', 'gayung'];
+    if (/Bangun/.test(a.name)) return ['senang'];
+    if (/Tidur/.test(a.name)) return ['tidur'];
+    if (/Sarapan|Makan|Istirahat/.test(a.name)) return ['suap', 'sendok', 0.74];
+    if (/Ngaji|Mengaji|Qur|Tahfidz|Hijaiyah/.test(a.name)) return ['duduk', 'quran'];
+    if (/Senam|Olahraga/.test(a.name)) return ['senang'];
+    if (a.type === 'sampah') return ['kaki'];
+    if (/Sampai di Rumah|Upacara/.test(a.name)) return ['sapa'];
+    var look = lookFor(a);
+    return [look[0] || 'berdiri', look[1] || 'buku'];
+  }
+  var pictures = {};
+  // The picture button that appears on arrival; one tap starts the activity.
+  function offer(a) {
     near = a;
-    $('enter').hidden = false;
-    $('enter').textContent = a.icon + ' ' + a.name + ' (' + a.time + ')';
+    var look = pictureOf(a), child = sized(DATA.kids[save.kid].look);
+    var key = [save.kid, save.level].concat(look).join('|');
+    pictures[key] = pictures[key] || World.portrait(child, { pose: look[0], thing: look[1], sit: look[2] });
+    var b = $('enter');
+    b.textContent = '';
+    b.hidden = false;
+    var img = el('img', undefined, b);
+    img.alt = '';
+    img.src = pictures[key];
+    el('span', a.name, b);
+    tell(a.name);
   }
 
   // ---- selection screen ----------------------------------------------------
@@ -297,6 +388,7 @@
   }
   function openPanel(tall) {
     var p = $('panel');
+    cardNo++;
     p.textContent = '';
     p.className = 'sheet' + (tall ? ' tall' : '');
     p.hidden = false;
@@ -307,6 +399,7 @@
     return p;
   }
   function closePanel() {
+    cardNo++;
     $('panel').hidden = true;
     speech++;
     if (synth) synth.cancel();
@@ -329,7 +422,7 @@
     var phase = '', next = goal();
     routine.forEach(function (a) {
       if (a.phase !== phase) { phase = a.phase; el('h4', phase, list); }
-      var b = el('button', a.time + '  ' + a.icon + ' ' + a.name + (save.done[a.id] ? '  ⭐' : ''), list, a === next ? 'now' : '');
+      var b = el('button', a.icon + ' ' + a.name + (save.done[a.id] ? '  ⭐' : ''), list, a === next ? 'now' : '');
       b.addEventListener('click', function () { begin(a); });
     });
     el('button', '🔄 Mulai hari baru', p).addEventListener('click', function () {
@@ -359,7 +452,7 @@
       s.forEach(function (c) { el('td', c, tr); });
     });
     el('p', 'MI kelas 3 sampai 6: mata pelajaran mengikuti struktur MI di KMA 1503 Tahun 2025 (SKI, IPAS, dan Bahasa Inggris mulai kelas 3; Koding dan Kecerdasan Artifisial pilihan di kelas 5 dan 6). Pembagian materi per kelas, soal, dan jadwalnya disusun oleh pembuat game, bukan jadwal atau buku resmi. Guru dapat mengubah soal di berkas levels.js. Kemuhammadiyahan dan Tahfidz Juz 30 (hafalan dibagi per kelas, mulai dari surat pendek) juga disusun untuk game ini, bukan silabus ISMUBA resmi; game tidak bisa menilai bacaan, jadi setoran hafalan tetap kepada guru.', p);
-    el('p', 'Tema mingguan TK, judul dan proyek hariannya, mengikuti RPPM TK B 2025 semester 1 dan 2 dari PAUD Jateng (www.paud.id); soalnya dibuat untuk game ini. Jam kegiatan hanya contoh dan waktu shalat berbeda tiap daerah; ubah di berkas data.js. Dampingi anak saat bermain, lalu praktikkan langsung: wudhu, shalat, memilah sampah, dan adab makan. Lafaz dan huruf hijaiyah tetap perlu dicontohkan guru, karena suara perangkat tidak setepat bacaan guru.', p);
+    el('p', 'Tema mingguan TK, judul dan proyek hariannya, mengikuti RPPM TK B 2025 semester 1 dan 2 dari PAUD Jateng (www.paud.id); soalnya dibuat untuk game ini. Urutan kegiatan hanya contoh; ubah di berkas data.js. Dampingi anak saat bermain, lalu praktikkan langsung: wudhu, shalat, memilah sampah, dan adab makan. Lafaz dan huruf hijaiyah tetap perlu dicontohkan guru, karena suara perangkat tidak setepat bacaan guru.', p);
   }
 
   // ---- activities ----------------------------------------------------------
@@ -430,8 +523,12 @@
     if (a.asleep) World.bed(a.place, 'tidur'); else World.enter(a.place);
     if (a.type === 'urut') {
       current.total = a.steps.length;
-      sequence();
+      if (!a.asleep) stage(a);
+      // Coming home starts at the front door, not in the bedroom.
+      if (a.steps[0][5] === 'teras') goSpot('teras');
+      autoplay();
     } else {
+      stage(a);
       showLook();
       current.list = questions(a);
       current.total = current.list.length;
@@ -490,115 +587,58 @@
     if (little()) readAloud(intro, choices); else say(intro);
   }
 
-  // Shows rakaat 2 onwards movement by movement, with the first sitting after rakaat 2 of a longer prayer.
-  function otherRakaat(s, done) {
-    var activity = current, list = [], i = 0;
-    for (var r = 2; r <= s.rakaat; r++) {
+  // Every movement of an activity in order; a prayer gets all of its rakaat.
+  function movements(a) {
+    if (!a.rakaat) return a.steps;
+    var closing = a.steps.slice(-2), list = a.steps.slice(0, -2);
+    for (var r = 2; r <= a.rakaat; r++) {
       var head = 'Rakaat ' + r + '. ';
-      list.push([head + 'Al-Fatihah' + (r === 2 ? ' dan surat' : ''), 'sedekap'], [head + 'Rukuk', 'ruku'], [head + "I'tidal", 'berdiri'],
-        [head + 'Sujud pertama', 'sujud'], [head + 'Duduk antara dua sujud', 'duduk'], [head + 'Sujud kedua', 'sujud']);
-      if (r === 2 && s.rakaat > 2) list.push(['Tasyahud awal', 'tasyahud', 'telunjuk']);
+      list.push(['📖', head + 'Al-Fatihah' + (r === 2 ? ' dan surat' : ''), 'sedekap'], ['🙇', head + 'Rukuk', 'ruku'], ['🧍', head + "I'tidal", 'berdiri'],
+        ['⬇️', head + 'Sujud pertama', 'sujud'], ['🧎', head + 'Duduk antara dua sujud', 'duduk'], ['⏬', head + 'Sujud kedua', 'sujud']);
+      if (r === 2 && a.rakaat > 2) list.push(['☝️', 'Tasyahud awal', 'tasyahud', '', 'telunjuk']);
     }
-    function play() {
-      if (current !== activity || $('panel').hidden) return;
-      if (i >= list.length) { done(); return; }
-      var m = list[i++];
-      World.pose(m[1], s.side, m[2]);
-      current.note.textContent = m[0] + ' (dari ' + s.rakaat + ' rakaat)';
-      say(m[0]);
-      setTimeout(play, 1700);
-    }
-    setTimeout(play, 1700);
+    return list.concat(closing);
   }
 
-  function sequence() {
-    var s = current.s;
-    var p = openPanel();
-    // A low bar with only the choices, so the movement above stays visible.
+  // Plays a routine by itself, one movement after another, naming each one.
+  function autoplay() {
+    var s = current.s, steps = movements(s);
+    var p = openPanel(), card = cardNo;
+    // A low bar, so the movement above stays visible.
     p.classList.add('moves');
-    current.note = el('p', '', p, 'done');
-    var row = el('div', undefined, p, 'row');
-    var buttons = [];
-    var activity = current;
-    var timer = null;
-    // A finger on the movement that comes next.
-    function point() {
-      buttons.forEach(function (x) {
-        var next = x.step === s.steps[current.i];
-        x.b.classList.toggle('hint', next);
-        // On a low screen the card scrolls; bring the finger into view.
-        if (next && little() && x.b.scrollIntoView) x.b.scrollIntoView({ block: 'nearest' });
-      });
-    }
-    // TK A sees it at once; TK B after a mistake or a few seconds without a tap.
-    function hint() {
-      clearTimeout(timer);
-      buttons.forEach(function (x) { x.b.classList.remove('hint'); });
-      if (s.guide) { point(); return; }
-      if (!little()) return;
-      var at = current.i;
-      timer = setTimeout(function () {
-        if (current !== activity || current.i !== at || current.locked || $('panel').hidden) return;
-        point();
-        tell('Tekan ' + s.steps[at][1] + '.');
-      }, 7000);
-    }
-    shuffle(s.steps).forEach(function (step) {
-      var b = el('button', undefined, row, 'step');
-      // The picture and the name are separate so that kindergarten can show a big picture.
-      el('span', step[0], b, 'ico');
-      el('span', ' ' + step[1], b);
-      buttons.push({ b: b, step: step });
-      b.addEventListener('click', function () {
-        if (current.locked) return;
-        // Compare labels, because two steps may share the same pose (two prostrations).
-        if (step !== s.steps[current.i]) {
-          wrong(b);
-          if (little()) point();
-          return;
-        }
-        b.disabled = true;
-        b.classList.add('right');
-        current.i++;
-        hint();
-        World.pose(step[2], s.side, step[4]);
-        // Waking up: pray sitting on the bed, tidy it, then stand.
-        if (s.asleep) World.bed(s.place, current.i === 1 ? 'duduk' : current.i === 2 ? 'rapikan' : 'berdiri');
-        jingle([523 + current.i * 40]);
-        current.note.textContent = '';
-        // A short prayer, when the step has one, is read out after its name.
-        var spoken = step[1] + (step[3] ? '. ' + step[3] : '');
-        if (step[3]) current.note.textContent = '🤲 ' + step[3];
-        // The rakaats between the first one and the closing are played by the game.
-        if (s.rakaat > 1 && step[1] === 'Sujud kedua') {
-          current.locked = true;
-          buttons.forEach(function (x) { x.b.classList.remove('hint'); });
-          say(spoken);
-          otherRakaat(s, function () {
-            current.locked = false;
-            hint();
-            current.note.textContent = '';
-            if (little()) tell('Sekarang tekan ' + s.steps[current.i][1] + '.');
-          });
-          return;
-        }
-        if (current.i < current.total) {
-          if (s.guide) spoken += '. Sekarang tekan ' + s.steps[current.i][1];
-          tell(spoken);
-          return;
-        }
-        current.locked = true;
+    var icon = el('div', '', p, 'show'), label = el('div', '', p, 'now'), note = el('p', '', p, 'done');
+    var i = 0;
+    function next() {
+      // Closed, or another card took its place.
+      if (card !== cardNo) return;
+      if (i >= steps.length) {
         var praise = pick(PRAISE);
         popup('🎉 ' + praise);
         jingle([523, 659, 784, 1047]);
-        say(spoken + '. ' + praise, later(finish));
+        setTimeout(function () { if (card === cardNo) finish(); }, 1200);
+        return;
+      }
+      var step = steps[i++];
+      var here = step[5] ? goSpot(step[5]) : null;
+      World.pose(step[2], s.side, step[4]);
+      // Stay turned towards the person or the thing there.
+      if (here ? here.turn : current.face) World.turn(here ? here.turn : current.face);
+      // Waking up: pray sitting on the bed, then tidy it.
+      if (s.asleep && i <= 2) World.bed(s.place, i === 1 ? 'duduk' : 'rapikan');
+      icon.textContent = step[0];
+      label.textContent = step[1];
+      note.textContent = step[3] ? '🤲 ' + step[3] : '';
+      jingle([523]);
+      var started = Date.now(), moved = false;
+      lastTold = step[1] + (step[3] ? '. ' + step[3] : '');
+      say(lastTold, function () {
+        if (moved) return;
+        moved = true;
+        // Long enough to watch the movement, also with the sound off.
+        setTimeout(next, Math.max(400, 2200 - (Date.now() - started)));
       });
-    });
-    var intro = s.hello;
-    if (little()) intro += ' Tekan gambarnya satu per satu, sesuai urutan.' + (s.guide ? ' Mulai dengan ' + s.steps[0][1] + '.' : '');
-    hint();
-    el('button', '🔊', p, 'again').addEventListener('click', function () { say(current.i ? 'Tekan ' + s.steps[current.i][1] + '.' : intro); });
-    tell(intro);
+    }
+    next();
   }
 
   function litterHunt(s) {
@@ -653,27 +693,27 @@
     persist();
     hud();
     var next = goal();
-    var p = openPanel();
+    var p = openPanel(), card = cardNo;
     el('div', '⭐'.repeat(stars), p, 'show');
     el('h3', next ? 'Hebat, ' + kidName() + '! ' + a.name + ' selesai.' : '🏆 Alhamdulillah, semua kegiatan hari ' + dayName() + ' selesai, ' + kidName() + '!', p);
-    if (next) el('p', 'Berikutnya pukul ' + next.time + ': ' + next.icon + ' ' + next.name + ' (' + next.phase + ')', p);
-    var row = el('div', undefined, p, 'row');
-    el('button', '🚶 Jalan sendiri', row).addEventListener('click', function () { closePanel(); announce(); });
-    if (next) el('button', '▶ Lanjut', row, little() ? 'hint' : '').addEventListener('click', function () { begin(next); });
-    else {
-      var index = DATA.days.map(function (d) { return d.id; }).indexOf(save.day);
-      var tomorrow = DATA.days[(index + 1) % DATA.days.length];
-      el('button', '🌅 Lanjut ke hari ' + tomorrow.name, row, little() ? 'hint' : '').addEventListener('click', function () {
-        // A new week starts clean.
-        DATA.routineFor(tomorrow.id, save.level, save.week).forEach(function (x) { delete save.done[x.id]; });
-        startDay(tomorrow.id);
-      });
-    }
     current = null;
     World.pose(a.steps && a.steps[a.steps.length - 1][2] === 'tidur' ? 'tidur' : 'senang');
     jingle([523, 659, 784, 1047, 784, 1047]);
-    var tap = little() ? ' Tekan tombol yang ada jarinya.' : '';
-    tell(next ? 'Hebat! Berikutnya, ' + next.name + '.' + tap : 'Alhamdulillah, semua kegiatan hari ini selesai. Selamat tidur!');
+    if (next) {
+      p.querySelector('.close').addEventListener('click', announce);
+      tell('Hebat!');
+      setTimeout(function () { if (card === cardNo) { closePanel(); announce(); } }, 2200);
+      return;
+    }
+    var row = el('div', undefined, p, 'row');
+    var index = DATA.days.map(function (d) { return d.id; }).indexOf(save.day);
+    var tomorrow = DATA.days[(index + 1) % DATA.days.length];
+    el('button', '🌅 Lanjut ke hari ' + tomorrow.name, row, little() ? 'hint' : '').addEventListener('click', function () {
+      // A new week starts clean.
+      DATA.routineFor(tomorrow.id, save.level, save.week).forEach(function (x) { delete save.done[x.id]; });
+      startDay(tomorrow.id);
+    });
+    tell('Alhamdulillah, semua kegiatan hari ini selesai. Selamat tidur!');
   }
 
   // ---- start ---------------------------------------------------------------
@@ -707,19 +747,12 @@
     throw e;
   }
 
-  // At a place, offer the scheduled activity, or another one that happens there.
+  // Arriving at the place the arrow leads to shows the picture of what to do there.
   World.on('near', function (id) {
     if (current) return;
-    var here = routine.filter(function (a) { return a.place === id; });
     var next = goal();
-    near = next && next.place === id ? next : here.filter(function (a) { return !save.done[a.id]; })[0] || here[0] || null;
-    $('enter').hidden = !near;
-    if (near) {
-      $('enter').textContent = near.icon + ' ' + near.name + ' (' + near.time + ')';
-      talk(near.hello);
-      // Do not talk over the announcement that was just started.
-      if (little() && !(synth && synth.speaking)) tell(near.name + '. Tekan tombol kuning.');
-    } else talk(next ? 'Waktunya ' + next.name + '. Ikuti panah merah.' : '');
+    if (next && next.place === id) offer(next);
+    else { near = null; $('enter').hidden = true; }
   });
   World.on('litter', function (item, left) { sortItem(item, left); });
   function hopSound(started) { if (started) jingle([392, 659]); }

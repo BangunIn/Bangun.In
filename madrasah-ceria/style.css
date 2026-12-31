@@ -121,3 +121,10 @@ select { font: inherit; max-width: 90%; padding: 3px 8px; border: 3px solid #134
   #panel:not(.moves):not(.tall) .done { margin: 2px 0; min-height: 1.2em; }
   #panel:not(.moves):not(.tall) button.again { margin-top: 2px; }
 }
+
+/* The picture of an activity, shown on arriving at its place. */
+#enter { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#enter[hidden] { display: none; }
+#enter img { width: 108px; height: 144px; }
+.sheet.moves .show { font-size: 2rem; margin: 0; }
+.sheet.moves .now { font-weight: 900; font-size: 1.15rem; }

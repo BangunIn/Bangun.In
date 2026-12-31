@@ -45,7 +45,8 @@ var DATA = (function () {
     { id: 'keluarga', name: 'Ruang Keluarga', x: -6.3, z: 43.4 }
   ];
 
-  // [emoji, label, pose, optional spoken text such as a short prayer, optional thing in the hand]
+  // [emoji, label, pose, optional spoken text such as a short prayer, optional thing in the hand,
+  //  optional spot where it is done: 'kasur', 'kamar', 'mandi', 'teras' or 'salim']
   // Wudhu and prayer follow the Muhammadiyah guidance (Himpunan Putusan Tarjih). Have a teacher check changes.
   var wudhu = [
     ['🤲', 'Bismillah, cuci tangan', 'cuci', '', 'air'], ['💧', 'Berkumur', 'kumur', '', 'air'], ['👃', 'Bersihkan hidung', 'hidung'],
@@ -61,7 +62,7 @@ var DATA = (function () {
   ];
   var bangun = [
     ['🤲', 'Doa bangun tidur', 'doa', "Alhamdulillaahil ladzii ahyaanaa ba'da maa amaatanaa wa ilaihin nusyuur"],
-    ['🛏️', 'Rapikan tempat tidur', 'rapi', '', 'selimut'], ['🥛', 'Minum air putih', 'minum', '', 'gelas'], ['🤗', 'Salam kepada Bunda', 'salim']
+    ['🛏️', 'Rapikan tempat tidur', 'rapi', '', 'selimut'], ['🥛', 'Minum sambil duduk', 'minum', '', 'gelas', 'kasur'], ['🤗', 'Salam kepada Bunda', 'salim', '', '', 'salim']
   ];
   var mandi = [
     ['🚪', 'Baca doa, lalu masuk', 'doa', "Allaahumma innii a'uudzu bika minal khubutsi wal khabaa-its"],
@@ -69,17 +70,33 @@ var DATA = (function () {
     ['💦', 'Bilas sampai bersih', 'siram', '', 'gayung'], ['🧺', 'Keringkan dengan handuk', 'muka', '', 'handuk'], ['👕', 'Pakai baju bersih', 'pegang', '', 'baju']
   ];
   var sampaiRumah = [
-    ['👋', 'Ucapkan salam', 'sapa'], ['👟', 'Lepas dan rapikan sepatu', 'kaki', '', 'sepatu'], ['🎒', 'Simpan tas', 'pegang', '', 'tas'],
-    ['🧼', 'Cuci tangan dan kaki', 'cuci', '', 'air'], ['👕', 'Ganti baju', 'pegang', '', 'baju']
+    ['👋', 'Ucapkan salam', 'sapa', 'Assalaamu\'alaikum', '', 'teras'], ['👟', 'Lepas dan rapikan sepatu', 'kaki', '', 'sepatu', 'teras'],
+    ['🎒', 'Simpan tas', 'pegang', '', 'tas', 'kamar'],
+    ['🧼', 'Cuci tangan dan kaki', 'cuci', '', 'air', 'mandi'], ['👕', 'Ganti baju', 'pegang', '', 'baju', 'kamar']
   ];
   var senam = [
     ['🧍', 'Berdiri tegak', 'berdiri'], ['🙆', 'Tangan ke atas', 'senang'], ['🤸', 'Bungkukkan badan', 'kaki'],
     ['👐', 'Ayunkan tangan', 'cuci'], ['😌', 'Tarik napas dan doa', 'doa']
   ];
   var tidur = [
-    ['🪥', 'Sikat gigi', 'kumur', '', 'sikat'], ['👚', 'Pakai baju tidur', 'pegang', '', 'piyama'], ['💧', 'Berwudhu', 'muka', '', 'air'],
-    ['🤲', 'Doa sebelum tidur', 'doa', 'Bismikallaahumma ahyaa wa bismika amuut'], ['😴', 'Tidur', 'tidur']
+    ['🪥', 'Sikat gigi', 'kumur', '', 'sikat', 'mandi'], ['👚', 'Pakai baju tidur', 'pegang', '', 'piyama', 'kamar'], ['💧', 'Berwudhu', 'muka', '', 'air', 'mandi'],
+    ['🤲', 'Doa sebelum tidur', 'dudukdoa', 'Bismikallaahumma ahyaa wa bismika amuut', '', 'kasur'], ['😴', 'Tidur miring ke kanan', 'tidur']
   ];
+
+  // Everyday routines are played by the game after one tap; only learning and play ask for answers.
+  var makanSteps = [
+    ['🧼', 'Cuci tangan', 'cuci', '', 'air'], ['🤲', 'Bismillah', 'doa', 'Bismillaah'], ['🍚', 'Makan dengan tangan kanan', 'suap', '', 'sendok'],
+    ['🥛', 'Minum sambil duduk', 'minum', '', 'gelas'], ['😋', 'Alhamdulillah', 'doa', 'Alhamdulillaah']
+  ];
+  var AUTO = {
+    'Sarapan': makanSteps, 'Makan Siang': makanSteps, 'Makan Malam': makanSteps, 'Istirahat & Bekal': makanSteps,
+    'Siapkan Tas & Pamit': [['📚', 'Masukkan buku', 'pegang', '', 'buku'], ['🍱', 'Masukkan bekal', 'pegang', '', 'tas'],
+      ['🎒', 'Pakai tas', 'berdiri', '', 'ransel'], ['🤗', 'Pamit dan salim', 'salim']],
+    'Salam Pagi': [['👋', 'Ucapkan salam', 'sapa', "Assalaamu'alaikum"], ['🤗', 'Salim kepada guru', 'salim'], ['😊', 'Senyum dan semangat', 'senang']],
+    'Pulang Sekolah': [['📚', 'Rapikan buku', 'pegang', '', 'buku'], ['🎒', 'Pakai tas', 'berdiri', '', 'ransel'], ['👋', 'Pamit kepada guru', 'sapa', "Assalaamu'alaikum"]],
+    'Infaq Jumat': [['🪙', 'Siapkan uang infaq', 'pegang', '', 'koin'], ['📦', 'Masukkan ke kotak infaq', 'sodor', '', 'koin'], ['🤲', 'Berdoa', 'doa']],
+    'Mendengarkan Khutbah': [['🕌', 'Duduk menghadap khatib', 'duduk'], ['👂', 'Diam dan menyimak', 'duduk'], ['🤲', 'Mengaminkan doa', 'dudukdoa']]
+  };
 
   // Each question: q = spoken and shown, show = picture or text, a = answer, o = wrong options.
   function Q(q, show, a, o) { return { q: q, show: show, a: a, o: o }; }
@@ -270,7 +287,7 @@ var DATA = (function () {
     A('11:30', RUMAH, 'kamar', '🏠', 'Sampai di Rumah', 'Alhamdulillah sampai rumah. Apa yang dilakukan dulu?', urut(sampaiRumah)),
     A('12:00', RUMAH, 'salat', '🕌', 'Shalat Dzuhur', 'Shalat Dzuhur empat rakaat di masjid bersama Ayah.', masjid),
     A('12:15', RUMAH, 'makan', '🍛', 'Makan Siang', 'Waktunya makan siang.', quiz('makan')),
-    A('13:00', RUMAH, 'kamar', '😴', 'Tidur Siang', 'Istirahat dulu, tidur siang ya.', urut([['🧼', 'Cuci kaki', 'kaki'], ['🤲', 'Baca doa tidur', 'doa', 'Bismikallaahumma ahyaa wa bismika amuut'], ['😴', 'Tidur siang', 'tidur']])),
+    A('13:00', RUMAH, 'kamar', '😴', 'Tidur Siang', 'Istirahat dulu, tidur siang ya.', urut([['🧼', 'Cuci kaki', 'kaki', '', 'air', 'mandi'], ['🤲', 'Baca doa tidur', 'dudukdoa', 'Bismikallaahumma ahyaa wa bismika amuut', '', 'kasur'], ['😴', 'Tidur miring ke kanan', 'tidur']])),
     A('15:15', RUMAH, 'salat', '🕌', 'Shalat Ashar', 'Shalat Ashar empat rakaat di masjid bersama Ayah.', masjid),
     A('15:45', RUMAH, 'keluarga', '🧩', 'Bermain & Membantu', 'Waktunya bermain dan membantu di rumah.', quiz('rumah')),
     A('17:00', RUMAH, 'mandi', '🛁', 'Mandi Sore', 'Sudah sore, ayo mandi.', urut(mandi)),
@@ -455,6 +472,15 @@ var DATA = (function () {
 
   var RAKAAT = { 'Shalat Subuh': 2, 'Shalat Dhuha': 2, 'Shalat Jumat': 2, 'Shalat Dzuhur': 4, 'Shalat Ashar': 4, 'Shalat Maghrib': 3, 'Shalat Isya': 4 };
 
+  // Who does the activity with the child. An empty list means the child manages alone.
+  function together(a) {
+    if (/Wudhu|Mandi|Tidur|Bangun|Istirahat|Sampai di Rumah|Jalan|Berangkat/.test(a.name)) return [];
+    if (/Sarapan|Makan|Silaturahmi|Siapkan Tas/.test(a.name)) return ['bunda', 'ayah'];
+    if (a.with === 'guru') return ['guru'];
+    if (a.place === 'salat') return ['ayah'];
+    return a.with === 'sendiri' ? [] : [a.with];
+  }
+
   function routineFor(day, level, week) {
     level = level || 'tkb';
     var list;
@@ -465,13 +491,35 @@ var DATA = (function () {
       if (level === 'tka') list = list.map(easier);
     }
     // Progress is stored per level and day, so ids carry both.
-    return list.map(function (a) {
+    return withWudhu(list.slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; })).map(function (a) {
       var copy = {};
       for (var k in a) copy[k] = a[k];
+      if (AUTO[copy.name]) { copy.type = 'urut'; copy.steps = AUTO[copy.name]; delete copy.guide; }
       copy.id = level + '-' + day + '-' + a.time;
       if (RAKAAT[copy.name]) copy.rakaat = RAKAAT[copy.name];
+      copy.bareng = together(copy);
       return copy;
-    }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    });
+  }
+
+  // Puts a wudhu just before every prayer that does not already have one since the last prayer.
+  function withWudhu(list) {
+    var out = [], suci = false;
+    list.forEach(function (a) {
+      if (/Wudhu/.test(a.name)) suci = true;
+      if (RAKAAT[a.name]) {
+        if (!suci) {
+          var t = Number(a.time.slice(0, 2)) * 60 + Number(a.time.slice(3)) - 1;
+          var time = ('0' + Math.floor(t / 60)).slice(-2) + ':' + ('0' + t % 60).slice(-2);
+          var school = a.place === 'mushola';
+          out.push({ time: time, phase: a.phase, place: school ? 'wudhu' : 'mandi', icon: '💧', name: a.name.replace('Shalat', 'Wudhu'),
+            hello: 'Berwudhu sebelum shalat.', with: a.with, type: 'urut', steps: wudhu });
+        }
+        suci = false;
+      }
+      out.push(a);
+    });
+    return out;
   }
 
   for (var key in LEVELS.banks) banks[key] = (banks[key] || []).concat(LEVELS.banks[key]);
