@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>Madrasah Ceria</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<section id="start" class="screen">
+  <h1>🕌 Madrasah Ceria</h1>
+  <p>Sehari bersamaku: dari bangun tidur, ke sekolah, sampai tidur lagi</p>
+  <h2>Pilih jenjang</h2>
+  <div id="levels" class="days"></div>
+  <label id="weekRow">Tema minggu <select id="week"></select></label>
+  <h2>Pilih hari</h2>
+  <div id="days"></div>
+  <h2>Pilih anak</h2>
+  <div id="kids" class="cards"></div>
+  <label>Nama kamu <input id="kidName" maxlength="14" autocomplete="off"></label>
+  <h2>Pilih guru pendamping</h2>
+  <div id="teachers" class="cards"></div>
+  <label>Nama guru <input id="teacherName" maxlength="18" autocomplete="off"></label>
+  <div>
+    <button id="play" class="big" type="button">▶ Mulai Hariku!</button>
+    <button id="about" type="button">👩‍🏫 Untuk Guru &amp; Orang Tua</button>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="top">
+    <span id="clock"></span>
+    <span id="who"></span>
+    <span id="stars"></span>
+    <button id="mapBtn" type="button">🗓️ Jadwal</button>
+    <button id="soundBtn" type="button">🔊</button>
+    <button id="homeBtn" type="button">🏠</button>
+  </div>
+  <div id="talk"></div>
+  <button id="enter" class="big" type="button" hidden></button>
+</div>
+
+<section id="panel" class="sheet" hidden></section>
+<div id="popup" aria-live="polite"></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="world.js"></script>
+<script src="levels.js"></script>
+<script src="themes.js"></script>
+<script src="banks-more.js"></script>
+<script src="muhammadiyah.js"></script>
+<script src="data.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
