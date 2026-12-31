@@ -372,6 +372,23 @@
     return chosen;
   }
 
+  // [pose, thing] that fits an activity without its own movements.
+  function lookFor(a) {
+    var n = a.name;
+    if (/Sarapan|Makan|Istirahat/.test(n)) return ['suap', 'sendok'];
+    if (/Ngaji|Mengaji|Qur|Tahfidz|Hijaiyah/.test(n)) return ['duduk', 'quran'];
+    if (/Khutbah/.test(n)) return ['duduk'];
+    if (/Infaq/.test(n)) return ['sodor', 'koin'];
+    if (/Berangkat|Pulang|Siapkan Tas/.test(n)) return [null, 'ransel'];
+    if (/Salam|Silaturahmi/.test(n)) return ['sapa'];
+    if (a.phase === 'Di Sekolah' || /Belajar/.test(n)) return ['pegang', 'buku'];
+    return [null];
+  }
+  function showLook() {
+    var look = lookFor(current.s);
+    World.pose(look[0], false, look[1]);
+  }
+
   function questions(a) {
     if (DATA.make[a.bank]) return DATA.make[a.bank](a.rounds);
     if (DATA.banks[a.bank]) return fresh(a.bank, a.rounds);
@@ -408,6 +425,7 @@
       current.total = a.steps.length;
       sequence();
     } else {
+      showLook();
       current.list = questions(a);
       current.total = current.list.length;
       quiz(true);
@@ -454,7 +472,7 @@
         World.pose('senang');
         say((q.after ? q.after + '. ' : '') + praise, later(function () {
           current.locked = false;
-          World.pose(null);
+          showLook();
           if (++current.i < current.total) quiz(); else finish();
         }));
       });
@@ -465,11 +483,32 @@
     if (little()) readAloud(intro, choices); else say(intro);
   }
 
+  // Shows rakaat 2 onwards movement by movement, with the first sitting after rakaat 2 of a longer prayer.
+  function otherRakaat(s, done) {
+    var activity = current, list = [], i = 0;
+    for (var r = 2; r <= s.rakaat; r++) {
+      var head = 'Rakaat ' + r + '. ';
+      list.push([head + 'Al-Fatihah' + (r === 2 ? ' dan surat' : ''), 'sedekap'], [head + 'Rukuk', 'ruku'], [head + "I'tidal", 'berdiri'],
+        [head + 'Sujud pertama', 'sujud'], [head + 'Duduk antara dua sujud', 'duduk'], [head + 'Sujud kedua', 'sujud']);
+      if (r === 2 && s.rakaat > 2) list.push(['Tasyahud awal', 'tasyahud', 'telunjuk']);
+    }
+    function play() {
+      if (current !== activity || $('panel').hidden) return;
+      if (i >= list.length) { done(); return; }
+      var m = list[i++];
+      World.pose(m[1], s.side, m[2]);
+      current.note.textContent = m[0] + ' (dari ' + s.rakaat + ' rakaat)';
+      say(m[0]);
+      setTimeout(play, 1700);
+    }
+    setTimeout(play, 1700);
+  }
+
   function sequence() {
     var s = current.s;
     var p = openPanel();
-    el('h3', s.icon + ' ' + s.name, p);
-    el('div', 'Tekan gerakan sesuai urutannya', p);
+    // A low bar with only the choices, so the movement above stays visible.
+    p.classList.add('moves');
     current.note = el('p', '', p, 'done');
     var row = el('div', undefined, p, 'row');
     var buttons = [];
@@ -515,14 +554,27 @@
         b.classList.add('right');
         current.i++;
         hint();
-        World.pose(step[2], s.side);
+        World.pose(step[2], s.side, step[4]);
         // Waking up: pray sitting on the bed, tidy it, then stand.
         if (s.asleep) World.bed(s.place, current.i === 1 ? 'duduk' : current.i === 2 ? 'rapikan' : 'berdiri');
         jingle([523 + current.i * 40]);
-        current.note.textContent = current.i + '. ' + step[1] + ' ✅';
+        current.note.textContent = '';
         // A short prayer, when the step has one, is read out after its name.
         var spoken = step[1] + (step[3] ? '. ' + step[3] : '');
         if (step[3]) current.note.textContent = '🤲 ' + step[3];
+        // The rakaats between the first one and the closing are played by the game.
+        if (s.rakaat > 1 && step[1] === 'Sujud kedua') {
+          current.locked = true;
+          buttons.forEach(function (x) { x.b.classList.remove('hint'); });
+          say(spoken);
+          otherRakaat(s, function () {
+            current.locked = false;
+            hint();
+            current.note.textContent = '';
+            if (little()) tell('Sekarang tekan ' + s.steps[current.i][1] + '.');
+          });
+          return;
+        }
         if (current.i < current.total) {
           if (s.guide) spoken += '. Sekarang tekan ' + s.steps[current.i][1];
           tell(spoken);
@@ -538,7 +590,7 @@
     var intro = s.hello;
     if (little()) intro += ' Tekan gambarnya satu per satu, sesuai urutan.' + (s.guide ? ' Mulai dengan ' + s.steps[0][1] + '.' : '');
     hint();
-    againButton(p, function () { say(current.i ? 'Tekan ' + s.steps[current.i][1] + '.' : intro); });
+    el('button', '🔊', p, 'again').addEventListener('click', function () { say(current.i ? 'Tekan ' + s.steps[current.i][1] + '.' : intro); });
     tell(intro);
   }
 
@@ -677,6 +729,13 @@
   $('zoomOut').addEventListener('click', function () { World.zoom(1.25); this.blur(); });
   // pointerdown, not click, so the hop starts the moment a finger touches the button.
   $('jump').addEventListener('pointerdown', function (e) { e.preventDefault(); hopSound(World.jump()); });
+  // Lift the 3D picture above whatever card is open, so the child stays in view.
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    var height = $('panel').offsetHeight;
+    World.cover(height);
+    // The cards have their own speaker button; the round one would be half hidden.
+    $('repeat').style.visibility = height ? 'hidden' : '';
+  }).observe($('panel'));
   $('repeat').addEventListener('click', function () { say(lastTold); this.blur(); });
   $('soundBtn').addEventListener('click', function () {
     sound = !sound;

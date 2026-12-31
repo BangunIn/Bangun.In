@@ -22,6 +22,7 @@ var World = (function () {
   var litter = [];
   var hooks = { near: function () {}, litter: function () {}, walk: function () {}, jumped: function () {} };
   var walking = false;        // tells the page when to offer the jump button
+  var covered = 0, lift = 0;  // height of the card at the bottom, and how far the picture has moved up
   var nearId = null;
   var signs = [];            // station name boards, hidden when they would block the view
 
@@ -139,7 +140,8 @@ var World = (function () {
       var elbow = new T.Group(); elbow.position.y = -0.28; shoulder.add(elbow);
       box(0.12, 0.24, 0.12, c.shirt, 0, -0.12, 0, elbow);
       ball(0.08, c.skin, 0, -0.29, 0, elbow);
-      return { shoulder: shoulder, elbow: elbow };
+      var hand = new T.Group(); hand.position.y = -0.29; elbow.add(hand);
+      return { shoulder: shoulder, elbow: elbow, hand: hand };
     }
 
     function leg(side) {
@@ -154,50 +156,170 @@ var World = (function () {
     root.scale.setScalar(c.scale || 1);
     return {
       root: root, body: body, hips: hips, torso: torso, head: head,
-      arms: [arm(-1), arm(1)], legs: [leg(-1), leg(1)], phase: 0, pose: null
+      arms: [arm(-1), arm(1)], legs: [leg(-1), leg(1)], phase: 0, pose: null, held: null, look: c
     };
   }
 
-  // hipsY, torso bend, shoulder, elbow, arm inward, thigh, knee, head turn
+  // hipsY, torso bend, shoulder, elbow, arm inward, thigh, knee, head turn, body tilt, body height,
+  // forearm inward, hand (0 both, -1 right only, 1 left only)
   var POSES = {
     berdiri: [0.62, 0, 0, 0, 0, 0, 0, 0],
-    takbir: [0.62, 0, -0.5, -2.5, 0, 0, 0, 0],
-    sedekap: [0.62, 0.05, -0.35, -1.5, 0.45, 0, 0, 0],
-    ruku: [0.62, 1.5, -1.3, 0, 0, 0, 0, 0],
-    sujud: [0.36, 2.0, -2.5, -0.5, 0, 0, 1.57, 0],
+    takbir: [0.62, 0, -1.2, -1.95, -0.35, 0, 0, 0],
+    sedekap: [0.62, 0.03, -0.4, -1.75, 0.35, 0, 0, 0, 0, 0, 0.62],
+    ruku: [0.62, 1.5, -0.5, 0, 0.05, 0, 0, 0],
+    sujud: [0.4, 1.7, -2.7, -0.4, -0.25, 0, 1.57, 0],
     duduk: [0.2, 0, -0.55, -0.5, 0, -1.55, 3.05, 0],
-    salam: [0.2, 0, -0.55, -0.5, 0, -1.55, 3.05, 1.2],
-    cuci: [0.62, 0.25, -1.0, -0.8, 0.4, 0, 0, 0],
-    muka: [0.62, 0.15, -0.9, -2.2, 0.25, 0, 0, 0],
-    kepala: [0.62, 0, -2.6, -0.9, 0.2, 0, 0, 0],
-    kaki: [0.62, 1.2, -1.4, -0.2, 0.2, 0, 0, 0],
-    doa: [0.62, 0, -0.7, -1.4, 0.2, 0, 0, 0],
+    tasyahud: [0.2, 0, -0.55, -0.5, 0, -1.55, 3.05, 0],
+    salam: [0.2, 0, -0.55, -0.5, 0, -1.55, 3.05, 0],
+    dudukdoa: [0.2, 0, -0.7, -1.4, 0.1, -1.55, 3.05, 0, 0, 0, 0.3],
+    cuci: [0.62, 0.25, -1.0, -0.8, 0.25, 0, 0, 0, 0, 0, 0.4],
+    muka: [0.62, 0.12, -1.6, -1.4, 0.15, 0, 0, 0, 0, 0, 0.35],
+    kumur: [0.62, 0.12, -1.55, -1.35, 0.2, 0, 0, 0, 0, 0, 0.55, -1],
+    hidung: [0.62, 0.12, -1.7, -1.35, 0.2, 0, 0, 0, 0, 0, 0.55, 1],
+    minum: [0.62, -0.08, -1.4, -1.45, 0.2, 0, 0, 0, 0, 0, 0.5, -1],
+    kepala: [0.62, 0, -2.2, -0.7, -0.2, 0, 0, 0],
+    telinga: [0.62, 0, 0, 0, -1.8, 0, 0, 0, 0, 0, 4.35],
+    siram: [0.62, 0.05, -2.5, -0.35, -1.0, 0, 0, 0, 0, 0, -0.3, -1],
+    pegang: [0.62, 0, -0.8, -1.0, 0.1, 0, 0, 0, 0, 0, 0.25],
+    salim: [0.62, 0.55, -1.5, -0.2, 0.3, 0, 0, 0, 0, 0, 0.2, -1],
+    sodor: [0.62, 0.15, -1.3, -0.4, 0, 0, 0, 0, 0, 0, 0, -1],
+    suap: [0.62, 0.08, -0.9, -1.7, 0.1, 0, 0, 0, 0, 0, 0.35, -1],
+    sapa: [0.62, 0, -1.5, -1.6, -0.75, 0, 0, 0, 0, 0, 0, -1],
+    kaki: [0.5, 1.4, -1.55, -0.1, 0.1, -0.7, 1.3, 0],
+    rapi: [0.62, 0.9, -1.6, -0.15, 0.1, 0, 0, 0],
+    doa: [0.62, 0, -0.7, -1.4, 0.1, 0, 0, 0, 0, 0, 0.3],
     senang: [0.62, 0, -2.7, -0.2, -0.5, 0, 0, 0],
     tidur: [0.62, 0, 0, 0, 0, 0, 0, 0, -1.57, 0.95]
   };
 
   function ease(obj, prop, value, k) { obj[prop] += (value - obj[prop]) * k; }
 
+  // ---- things held in the hand --------------------------------------------
+
+  var glassMat = null;
+  // Each maker returns where the thing belongs ('hand', 'torso' or 'floor') and builds it there.
+  var THINGS = {
+    gelas: { at: 'hand', upright: true, build: function (g) {
+      glassMat = glassMat || new T.MeshLambertMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.45, depthWrite: false });
+      box(0.11, 0.13, 0.11, 0x38bdf8, 0, 0.04, 0.07, g);
+      box(0.15, 0.22, 0.15, glassMat, 0, 0.08, 0.07, g);
+    } },
+    air: { at: 'hand', upright: true, drops: 6, build: function () {} },
+    gayung: { at: 'hand', upright: true, drops: 8, build: function (g) {
+      box(0.22, 0.16, 0.22, 0xef4444, 0.06, 0.06, 0.02, g);
+      box(0.18, 0.02, 0.18, 0x38bdf8, 0.06, 0.15, 0.02, g);
+    } },
+    sabun: { at: 'hand', upright: true, build: function (g) {
+      box(0.18, 0.09, 0.12, 0xf472b6, 0, 0.03, 0.05, g);
+      [[0.1, 0.1], [-0.08, 0.13], [0.02, 0.17], [0.14, -0.02], [-0.13, 0.02]].forEach(function (b) { box(0.07, 0.07, 0.07, 0xffffff, b[0], b[1], 0.06, g); });
+    } },
+    sikat: { at: 'hand', upright: true, build: function (g) {
+      box(0.3, 0.04, 0.04, 0x2563eb, 0.1, 0.02, 0.06, g);
+      box(0.08, 0.07, 0.05, 0xffffff, 0.24, 0.05, 0.06, g);
+    } },
+    sendok: { at: 'hand', upright: true, build: function (g) {
+      box(0.035, 0.2, 0.035, 0x94a3b8, 0, 0.08, 0.06, g);
+      box(0.09, 0.09, 0.04, 0xcbd5e1, 0, 0.2, 0.06, g);
+    } },
+    koin: { at: 'hand', upright: true, build: function (g) { box(0.13, 0.13, 0.04, 0xfacc15, 0, 0.07, 0.04, g); } },
+    telunjuk: { at: 'hand', build: function (g, look) { box(0.045, 0.16, 0.045, look.skin, 0, -0.12, 0.02, g); } },
+    handuk: { at: 'torso', build: function (g) {
+      box(0.62, 0.3, 0.05, 0xfacc15, 0, 0.76, 0.38, g);
+      box(0.62, 0.05, 0.06, 0xf97316, 0, 0.66, 0.38, g);
+    } },
+    baju: { at: 'torso', build: function (g) { shirt(g, 0xf8fafc, 0x0ea5e9); } },
+    piyama: { at: 'torso', build: function (g) { shirt(g, 0xa78bfa, 0xfef08a); } },
+    tas: { at: 'torso', build: function (g) { bag(g, 0.16, 0.42); } },
+    ransel: { at: 'torso', build: function (g) { bag(g, 0.32, -0.27); } },
+    quran: { at: 'torso', build: function (g) { book(g, 0x15803d); } },
+    buku: { at: 'torso', build: function (g) { book(g, 0xea580c); } },
+    sepatu: { at: 'floor', build: function (g) {
+      [-0.16, 0.16].forEach(function (x) { box(0.19, 0.11, 0.32, 0x1c1917, x, 0.06, 0.6, g); box(0.12, 0.02, 0.14, 0xffffff, x, 0.12, 0.62, g); });
+    } },
+    selimut: { at: 'floor', build: function (g) {
+      box(0.95, 0.1, 0.5, 0x2563eb, 0, 0.62, 0.85, g);
+      box(0.95, 0.03, 0.12, 0xffffff, 0, 0.68, 0.68, g);
+    } }
+  };
+
+  function shirt(g, cloth, trim) {
+    box(0.4, 0.42, 0.06, cloth, 0, 0.28, 0.44, g);
+    [-0.27, 0.27].forEach(function (x) { box(0.16, 0.16, 0.06, cloth, x, 0.41, 0.44, g); });
+    box(0.18, 0.05, 0.07, trim, 0, 0.48, 0.45, g);
+  }
+  function bag(g, y, z) {
+    box(0.42, 0.44, 0.2, 0xdc2626, 0, y, z, g);
+    box(0.3, 0.16, 0.05, 0xfacc15, 0, y - 0.08, z + (z < 0 ? -0.12 : 0.12), g);
+  }
+  function book(g, cover) {
+    var b = new T.Group();
+    b.position.set(0, 0.24, 0.42);
+    b.rotation.x = 0.75; // open towards the face
+    g.add(b);
+    box(0.44, 0.04, 0.3, cover, 0, 0, 0, b);
+    [-0.105, 0.105].forEach(function (x) { box(0.19, 0.03, 0.26, 0xfefce8, x, 0.03, 0, b); });
+    [-0.06, 0, 0.06].forEach(function (z) { [-0.105, 0.105].forEach(function (x) { box(0.13, 0.008, 0.018, 0x44403c, x, 0.05, z, b); }); });
+  }
+
+  // Puts a thing in the character's hand (or on the body, or on the floor); no name takes it away.
+  function hold(ch, name, hand) {
+    if (ch.held) { ch.held.parent.remove(ch.held); ch.held = null; }
+    var thing = name && THINGS[name];
+    if (!thing) return;
+    var g = new T.Group();
+    var arm = ch.arms[hand === 1 ? 1 : 0];
+    if (thing.at === 'hand') { arm.hand.add(g); }
+    else (thing.at === 'torso' ? ch.torso : ch.root).add(g);
+    thing.build(g, ch.look);
+    g.userData.upright = !!thing.upright;
+    g.userData.drops = [];
+    for (var i = 0; i < (thing.drops || 0); i++) {
+      g.userData.drops.push(box(0.035, 0.08, 0.035, 0x38bdf8, (i % 3 - 1) * 0.07, -i * 0.07, 0.07 + (i % 2) * 0.05, g));
+    }
+    ch.held = g;
+  }
+
+  var turnA = null, turnB = null;
   function animate(ch, dt, moving) {
     var k = Math.min(1, dt * 9);
     var p = POSES[ch.pose] || POSES.berdiri;
-    var swing = 0;
+    var swing = 0, head = p[7];
     if (!ch.pose && moving) {
       ch.phase += dt * 10;
       swing = Math.sin(ch.phase) * 0.7;
     }
+    // Salam: the face turns to the right first, then to the left.
+    if (ch.pose === 'salam') {
+      ch.salam = (ch.salam || 0) + dt;
+      head = ch.salam < 1.3 ? -1.25 : ch.salam < 2.6 ? 1.25 : 0;
+    } else ch.salam = 0;
     ease(ch.hips.position, 'y', p[0], k);
     ease(ch.body.rotation, 'x', p[8] || 0, k);
     ease(ch.body.position, 'y', p[9] || 0, k);
     ease(ch.torso.rotation, 'x', p[1], k);
-    ease(ch.head.rotation, 'y', p[7], k);
+    ease(ch.head.rotation, 'y', head, k);
     [0, 1].forEach(function (i) {
       var side = i ? 1 : -1;
-      ease(ch.arms[i].shoulder.rotation, 'x', p[2] + side * swing * 0.8, k);
-      ease(ch.arms[i].shoulder.rotation, 'z', -side * p[4], k);
-      ease(ch.arms[i].elbow.rotation, 'x', p[3], k);
+      var rest = p[11] && p[11] !== side; // the other hand stays down
+      ease(ch.arms[i].shoulder.rotation, 'x', rest ? 0 : p[2] + side * swing * 0.8, k);
+      ease(ch.arms[i].shoulder.rotation, 'z', rest ? 0 : -side * p[4], k);
+      ease(ch.arms[i].elbow.rotation, 'x', rest ? 0 : p[3], k);
+      ease(ch.arms[i].elbow.rotation, 'z', rest ? 0 : -side * (p[10] || 0), k);
       ease(ch.legs[i].thigh.rotation, 'x', p[5] - side * swing, k);
       ease(ch.legs[i].knee.rotation, 'x', p[6], k);
+    });
+    if (!ch.held) return;
+    // A glass or a dipper stays level however the arm is turned.
+    if (ch.held.userData.upright) {
+      turnA = turnA || new T.Quaternion(); turnB = turnB || new T.Quaternion();
+      ch.held.parent.updateWorldMatrix(true, false);
+      ch.held.parent.getWorldQuaternion(turnA).invert();
+      ch.root.getWorldQuaternion(turnB);
+      ch.held.quaternion.copy(turnA.multiply(turnB));
+    }
+    ch.held.userData.drops.forEach(function (d) {
+      d.position.y -= dt * 0.9;
+      if (d.position.y < -0.5) d.position.y += 0.5;
     });
   }
 
@@ -907,8 +1029,9 @@ var World = (function () {
     if (player) {
       var at = player.root.position;
       if (focus) {
-        want.set(at.x + 0.6, 4.4, at.z + 5.4);
-        look.set(at.x, -0.15, at.z);
+        // Aim at the middle of the child, so it sits in the middle of the free space.
+        want.set(at.x + 0.6, 5.2, at.z + 5.8);
+        look.set(at.x, 0.7, at.z);
       } else {
         want.set(at.x, 9.4, at.z + 9.6);
         look.set(at.x, 0.4, at.z - 1.2);
@@ -926,6 +1049,10 @@ var World = (function () {
     camera.userData.look = camera.userData.look || look.clone();
     camera.userData.look.lerp(look, Math.min(1, dt * 4));
     camera.lookAt(camera.userData.look);
+    // During an activity, centre the child in the space above the card.
+    lift += ((focus ? covered : 0) - lift) * Math.min(1, dt * 6);
+    if (lift > 0.5) camera.setViewOffset(window.innerWidth, window.innerHeight, 0, lift / 2, window.innerWidth, window.innerHeight);
+    else camera.clearViewOffset();
     renderer.render(scene, camera);
   }
 
@@ -981,6 +1108,7 @@ var World = (function () {
     on: function (name, fn) { hooks[name] = fn; },
     freeze: function (on) { if (on) endJump(); frozen = on; target = null; keys = {}; },
     jump: startJump,
+    cover: function (height) { covered = height; },
 
     // Walk up to a station and face the camera for an activity.
     enter: function (id) {
@@ -991,8 +1119,8 @@ var World = (function () {
       teacher.root.position.set(s.x - 1.9, 0, s.z - 0.4);
       teacher.root.rotation.y = 0.5;
       player.root.rotation.y = 0;
-      camera.position.set(s.x + 0.6, 4.4, s.z + 5.4);
-      camera.userData.look = new T.Vector3(s.x, -0.15, s.z);
+      camera.position.set(s.x + 0.6, 5.2, s.z + 5.8);
+      camera.userData.look = new T.Vector3(s.x, 0.7, s.z);
     },
     // The child and the bed: 'tidur' lies asleep, 'duduk' sits up, 'rapikan' and 'berdiri' stand beside it.
     bed: function (id, stage) {
@@ -1003,7 +1131,8 @@ var World = (function () {
       snore(stage === 'tidur' ? s : null);
       var wasStage = stage === 'tidur';
       var p = player.root.position;
-      player.pose = stage === 'tidur' ? 'tidur' : stage === 'duduk' ? 'duduk' : stage === 'rapikan' ? 'kaki' : player.pose;
+      if (stage === 'tidur' || stage === 'duduk') hold(player, null);
+      player.pose = stage === 'tidur' ? 'tidur' : stage === 'duduk' ? 'dudukdoa' : stage === 'rapikan' ? 'rapi' : player.pose;
       player.root.rotation.y = stage === 'tidur' ? Math.PI / 2 : stage === 'rapikan' ? Math.PI : 0;
       if (stage === 'tidur') p.set(s.x + 0.8, 0, s.z - 2.1);
       else if (stage === 'duduk') p.set(s.x, 0.6, s.z - 1.9);
@@ -1020,12 +1149,15 @@ var World = (function () {
       snore(null);
       focus = null;
       nearId = null;
-      if (player) player.pose = null;
+      if (player) { player.pose = null; hold(player, null); }
       this.freeze(false);
     },
     // side = true turns the child sideways so prayer movements read clearly.
-    pose: function (name, side) {
+    // thing: what the child holds while doing it, for example 'gelas'.
+    pose: function (name, side, thing) {
       player.pose = name;
+      player.salam = 0;
+      hold(player, thing, name && POSES[name] ? POSES[name][11] : 0);
       if (name === 'tidur' && focus) inBed = focus;
       if (name === 'tidur' && focus) player.root.position.set(stations[focus].x + 0.8, 0, stations[focus].z - 2.1);
       player.root.rotation.y = name === 'tidur' ? Math.PI / 2 : side ? Math.PI / 2 * 0.8 : 0;

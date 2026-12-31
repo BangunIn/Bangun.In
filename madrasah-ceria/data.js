@@ -45,35 +45,39 @@ var DATA = (function () {
     { id: 'keluarga', name: 'Ruang Keluarga', x: 3.2, z: 43 }
   ];
 
-  // [emoji, label, pose, optional spoken text such as a short prayer]
+  // [emoji, label, pose, optional spoken text such as a short prayer, optional thing in the hand]
+  // Wudhu and prayer follow the Muhammadiyah guidance (Himpunan Putusan Tarjih). Have a teacher check changes.
   var wudhu = [
-    ['🤲', 'Bismillah, cuci tangan', 'cuci'], ['💧', 'Berkumur', 'muka'], ['👃', 'Bersihkan hidung', 'muka'],
-    ['😊', 'Basuh wajah', 'muka'], ['💪', 'Tangan sampai siku', 'cuci'], ['💇', 'Usap kepala', 'kepala'],
-    ['👂', 'Usap telinga', 'kepala'], ['🦶', 'Kaki sampai mata kaki', 'kaki'], ['🙏', 'Doa setelah wudhu', 'doa']
+    ['🤲', 'Bismillah, cuci tangan', 'cuci', '', 'air'], ['💧', 'Berkumur', 'kumur', '', 'air'], ['👃', 'Bersihkan hidung', 'hidung'],
+    ['😊', 'Basuh wajah', 'muka', '', 'air'], ['💪', 'Tangan sampai siku', 'cuci', '', 'air'], ['💇', 'Usap kepala', 'kepala'],
+    ['👂', 'Usap telinga', 'telinga'], ['🦶', 'Kaki sampai mata kaki', 'kaki', '', 'air'], ['🙏', 'Doa setelah wudhu', 'doa']
   ];
+  // These steps make up the first rakaat and the closing; the rakaats between are played by the game.
   var shalat = [
-    ['🙌', 'Takbiratul ihram', 'takbir'], ['🧍', 'Berdiri, Al-Fatihah', 'sedekap'], ['🙇', 'Rukuk', 'ruku'],
-    ['🧍‍♂️', "I'tidal", 'berdiri'], ['⬇️', 'Sujud pertama', 'sujud'], ['🧎', 'Duduk antara dua sujud', 'duduk'],
-    ['⏬', 'Sujud kedua', 'sujud'], ['☝️', 'Tasyahud', 'duduk'], ['👋', 'Salam', 'salam']
+    ['🙌', 'Takbiratul ihram', 'takbir'], ['📜', 'Doa iftitah', 'sedekap'], ['📖', 'Al-Fatihah dan surat', 'sedekap'],
+    ['🙇', 'Rukuk', 'ruku'], ['🧍', "I'tidal", 'berdiri'], ['⬇️', 'Sujud pertama', 'sujud'],
+    ['🧎', 'Duduk antara dua sujud', 'duduk'], ['⏬', 'Sujud kedua', 'sujud'],
+    ['☝️', 'Tasyahud akhir', 'tasyahud', '', 'telunjuk'], ['👋', 'Salam kanan dan kiri', 'salam']
   ];
   var bangun = [
     ['🤲', 'Doa bangun tidur', 'doa', "Alhamdulillaahil ladzii ahyaanaa ba'da maa amaatanaa wa ilaihin nusyuur"],
-    ['🛏️', 'Rapikan tempat tidur', 'kaki'], ['🥛', 'Minum air putih', 'muka'], ['🤗', 'Salam kepada Bunda', 'senang']
+    ['🛏️', 'Rapikan tempat tidur', 'rapi', '', 'selimut'], ['🥛', 'Minum air putih', 'minum', '', 'gelas'], ['🤗', 'Salam kepada Bunda', 'salim']
   ];
   var mandi = [
-    ['🚪', 'Masuk, baca doa', 'doa'], ['🚿', 'Siram badan', 'kepala'], ['🧼', 'Pakai sabun', 'cuci'],
-    ['💦', 'Bilas sampai bersih', 'kepala'], ['🧺', 'Keringkan dengan handuk', 'muka'], ['👕', 'Pakai baju bersih', 'takbir']
+    ['🚪', 'Baca doa, lalu masuk', 'doa', "Allaahumma innii a'uudzu bika minal khubutsi wal khabaa-its"],
+    ['🚿', 'Siram badan', 'siram', '', 'gayung'], ['🧼', 'Pakai sabun', 'cuci', '', 'sabun'],
+    ['💦', 'Bilas sampai bersih', 'siram', '', 'gayung'], ['🧺', 'Keringkan dengan handuk', 'muka', '', 'handuk'], ['👕', 'Pakai baju bersih', 'pegang', '', 'baju']
   ];
   var sampaiRumah = [
-    ['👋', 'Ucapkan salam', 'senang'], ['👟', 'Lepas dan rapikan sepatu', 'kaki'], ['🎒', 'Simpan tas', 'kaki'],
-    ['🧼', 'Cuci tangan dan kaki', 'cuci'], ['👕', 'Ganti baju', 'takbir']
+    ['👋', 'Ucapkan salam', 'sapa'], ['👟', 'Lepas dan rapikan sepatu', 'kaki', '', 'sepatu'], ['🎒', 'Simpan tas', 'pegang', '', 'tas'],
+    ['🧼', 'Cuci tangan dan kaki', 'cuci', '', 'air'], ['👕', 'Ganti baju', 'pegang', '', 'baju']
   ];
   var senam = [
     ['🧍', 'Berdiri tegak', 'berdiri'], ['🙆', 'Tangan ke atas', 'senang'], ['🤸', 'Bungkukkan badan', 'kaki'],
     ['👐', 'Ayunkan tangan', 'cuci'], ['😌', 'Tarik napas dan doa', 'doa']
   ];
   var tidur = [
-    ['🪥', 'Sikat gigi', 'muka'], ['👚', 'Pakai baju tidur', 'takbir'], ['💧', 'Berwudhu', 'cuci'],
+    ['🪥', 'Sikat gigi', 'kumur', '', 'sikat'], ['👚', 'Pakai baju tidur', 'pegang', '', 'piyama'], ['💧', 'Berwudhu', 'muka', '', 'air'],
     ['🤲', 'Doa sebelum tidur', 'doa', 'Bismikallaahumma ahyaa wa bismika amuut'], ['😴', 'Tidur', 'tidur']
   ];
 
@@ -449,6 +453,8 @@ var DATA = (function () {
     return list.concat(A('07:20', SEKOLAH, 'taman', '🌈', 'Tema: ' + theme.title, hello, quiz('tema.' + theme.id, 4)));
   }
 
+  var RAKAAT = { 'Shalat Subuh': 2, 'Shalat Dhuha': 2, 'Shalat Jumat': 2, 'Shalat Dzuhur': 4, 'Shalat Ashar': 4, 'Shalat Maghrib': 3, 'Shalat Isya': 4 };
+
   function routineFor(day, level, week) {
     level = level || 'tkb';
     var list;
@@ -463,6 +469,7 @@ var DATA = (function () {
       var copy = {};
       for (var k in a) copy[k] = a[k];
       copy.id = level + '-' + day + '-' + a.time;
+      if (RAKAAT[copy.name]) copy.rakaat = RAKAAT[copy.name];
       return copy;
     }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
   }

@@ -88,7 +88,9 @@ select { font: inherit; max-width: 90%; padding: 3px 8px; border: 3px solid #134
 #repeat span { display: block; font-size: .8rem; font-weight: bold; }
 .little #repeat { display: block; }
 .little #panel .row button { min-height: 66px; min-width: 130px; font-size: 1.45rem; }
-.little #panel .row { row-gap: 26px; padding-bottom: 22px; }
+.little #panel .row { row-gap: 14px; }
+/* Room for the pointing finger, only where there is one. */
+.little #panel .row:has(button.hint) { padding-bottom: 26px; }
 .little #panel button.hint { position: relative; }
 .little #panel button.hint::after, .little #enter::after { content: "👆"; position: absolute; left: 50%; bottom: -30px; translate: -50% 0; font-size: 2rem; pointer-events: none; animation: tap .5s ease-in-out infinite alternate; }
 .little #enter { bottom: 40px; animation: hint .8s ease-in-out infinite alternate; }
@@ -100,4 +102,22 @@ select { font: inherit; max-width: 90%; padding: 3px 8px; border: 3px solid #134
 .little #panel .step .ico { display: block; font-size: 2.1rem; line-height: 1.2; }
 .little .sheet { max-height: 72%; }
 .little .sheet.tall { max-height: 94%; }
+/* Movements: a low bar of picture cards only. */
+#panel.moves { width: min(98%, 960px); max-height: 46%; padding: 8px 6px 10px; }
+#panel.moves .close { float: none; position: absolute; right: 6px; top: 6px; z-index: 1; }
+#panel.moves button.again { position: absolute; left: 6px; top: 6px; margin: 0; padding: 2px 8px; z-index: 1; }
+#panel.moves .done { margin: 0 52px; min-height: 30px; }
+#panel.moves .row { margin-top: 4px; gap: 8px; padding: 0 4px; }
+#panel.moves .row button.step { min-width: 90px; max-width: 120px; min-height: 0; padding: 3px 5px; font-size: .85rem; line-height: 1.15; }
+#panel.moves .step .ico { display: block; font-size: 1.7rem; line-height: 1.2; }
+.little #panel.moves .row { row-gap: 24px; padding-bottom: 22px; }
+#popup { top: 16% !important; }
 @keyframes tap { to { translate: -50% -9px; } }
+
+/* Low screens: keep question cards short so the child stays visible above them. */
+@media (max-height: 700px) {
+  #panel:not(.moves):not(.tall) .show { font-size: 1.8rem; margin: 0; line-height: 1.2; }
+  .little #panel:not(.moves) .row button { min-height: 52px; font-size: 1.25rem; }
+  #panel:not(.moves):not(.tall) .done { margin: 2px 0; min-height: 1.2em; }
+  #panel:not(.moves):not(.tall) button.again { margin-top: 2px; }
+}
