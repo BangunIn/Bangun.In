@@ -1,5 +1,5 @@
 // Network first so updates show up; the cache is only the offline fallback.
-var CACHE = 'madrasah-ceria-v18';
+var CACHE = 'madrasah-ceria-v20';
 var FILES = ['./', 'index.html', 'style.css', 'world.js', 'levels.js', 'themes.js', 'banks-more.js', 'muhammadiyah.js', 'data.js', 'game.js', 'vendor/three.min.js',
   'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 

@@ -38,11 +38,11 @@ var DATA = (function () {
     { id: 'kantin', name: 'Kantin Sehat', x: 10, z: 8 },
     { id: 'sampah', name: 'Bank Sampah', x: 0, z: -15 },
     { id: 'jalan', name: 'Jalan Raya', x: 0, z: 22 },
-    { id: 'kamar', name: 'Kamar Tidur', x: -9.6, z: 43 },
-    { id: 'mandi', name: 'Kamar Mandi', x: -3.2, z: 43 },
+    { id: 'kamar', name: 'Kamar Tidur', x: -6.8, z: 37.8 },
+    { id: 'mandi', name: 'Kamar Mandi', x: 7, z: 37.8 },
     { id: 'salat', name: 'Masjid', x: -12, z: 30 },
-    { id: 'makan', name: 'Ruang Makan', x: 9.6, z: 43 },
-    { id: 'keluarga', name: 'Ruang Keluarga', x: 3.2, z: 43 }
+    { id: 'makan', name: 'Ruang Makan', x: 6, z: 43.4 },
+    { id: 'keluarga', name: 'Ruang Keluarga', x: -6.3, z: 43.4 }
   ];
 
   // [emoji, label, pose, optional spoken text such as a short prayer, optional thing in the hand]

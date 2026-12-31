@@ -170,6 +170,13 @@
     save.day = id;
     routine = DATA.routineFor(id, save.level, save.week);
     persist();
+    showResume();
+  }
+  // "Lanjutkan" is offered when the chosen day is partly done.
+  function showResume() {
+    var next = goal(), started = routine.some(function (a) { return save.done[a.id]; });
+    $('resume').hidden = !(next && started);
+    if (next) $('resume').textContent = '⏩ Lanjutkan dari ' + next.time + ' ' + next.name;
   }
   // Weekly themes are only for kindergarten.
   function showWeek() { $('weekRow').hidden = save.level.indexOf('tk') !== 0; }
@@ -671,7 +678,9 @@
 
   // ---- start ---------------------------------------------------------------
 
-  function play() {
+  // A new start always begins in bed; resuming keeps the stars earned so far.
+  function play(resume) {
+    if (!resume) routine.forEach(function (a) { delete save.done[a.id]; });
     persist();
     // Bigger buttons, pointing fingers and the repeat button for kindergarten.
     document.body.classList.toggle('little', little());
@@ -717,7 +726,9 @@
   World.on('walk', function (on) { $('jump').hidden = !on; });
   World.on('jumped', hopSound);
 
-  $('play').addEventListener('click', play);
+  $('play').addEventListener('click', function () { play(false); });
+  $('resume').addEventListener('click', function () { play(true); });
+  showResume();
   $('about').addEventListener('click', aboutPanel);
   $('enter').addEventListener('click', function () { if (near) begin(near); });
   $('mapBtn').addEventListener('click', function () {
@@ -748,6 +759,7 @@
     World.freeze(true);
     $('hud').hidden = true;
     $('start').hidden = false;
+    showResume();
   });
   if (synth) { synth.onvoiceschanged = findVoice; findVoice(); }
 

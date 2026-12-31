@@ -26,6 +26,18 @@ var World = (function () {
   var nearId = null;
   var signs = [];            // station name boards, hidden when they would block the view
 
+  var walls = [];             // solid walls and fences: [x1, z1, x2, z2], along x or along z
+  var BODY = 0.28;            // how close the middle of a character may get to a wall
+
+  function addWall(x1, z1, x2, z2) { walls.push([x1, z1, x2, z2]); }
+
+  function hitsWall(x, z) {
+    return walls.some(function (w) {
+      var dx = x - Math.max(w[0], Math.min(w[2], x)), dz = z - Math.max(w[1], Math.min(w[3], z));
+      return dx * dx + dz * dz < BODY * BODY;
+    });
+  }
+
   function mat(color) {
     if (!materials[color]) materials[color] = new T.MeshLambertMaterial({ color: color });
     return materials[color];
@@ -570,80 +582,190 @@ var World = (function () {
     }
   };
 
-  // Home is one house with four rooms side by side, joined by inner doorways.
-  // The doors at the front and the back are next to each other in the family room.
-  var HOUSE = { z: 43, half: 12.8, back: -2.4, front: 2.7, door: 5.4, hall: 1.7 };
-  var ROOMS = [['kamar', -9.6, 0xbfdbfe], ['mandi', -3.2, 0x99f6e4], ['keluarga', 3.2, 0xe9d5ff], ['makan', 9.6, 0xfecdd3]];
+  // Home is laid out like an ordinary house: a back row (child's room, parents' room,
+  // kitchen, bathroom) and a front row (family room, living room, dining room) behind a porch.
+  var HOUSE = { half: 9, back: 35.4, mid: 40.6, front: 46 };
   var home = null;
 
-  function isRoom(id) { return ROOMS.some(function (r) { return r[0] === id; }); }
-  function indoors(x, z) {
-    return Math.abs(x) < HOUSE.half && z > HOUSE.z + HOUSE.back && z < HOUSE.z + HOUSE.front;
+  function isRoom(id) { return id === 'kamar' || id === 'mandi' || id === 'keluarga' || id === 'makan'; }
+  function indoors(x, z) { return Math.abs(x) < HOUSE.half && z > HOUSE.back && z < HOUSE.front; }
+  // A wall along x (or along z) with a gap for each door in it.
+  function wallRun(parent, alongX, at, from, to, h, color, gaps) {
+    var start = from;
+    function piece(a, b) {
+      if (b - a < 0.05) return;
+      addWall(alongX ? a : at, alongX ? at : a, alongX ? b : at, alongX ? at : b);
+      box(alongX ? b - a : 0.18, h, alongX ? 0.18 : b - a, color, alongX ? (a + b) / 2 : at, h / 2, alongX ? at : (a + b) / 2, parent);
+      box(alongX ? b - a : 0.24, 0.08, alongX ? 0.24 : b - a, 0x78350f, alongX ? (a + b) / 2 : at, h + 0.04, alongX ? at : (a + b) / 2, parent);
+    }
+    gaps.slice().sort(function (p, q) { return p - q; }).forEach(function (g) {
+      piece(start, g - 0.7);
+      [-0.7, 0.7].forEach(function (dz) {
+        box(alongX ? 0.12 : 0.28, h + 0.25, alongX ? 0.28 : 0.12, 0x92400e, alongX ? g + dz : at, (h + 0.25) / 2, alongX ? at : g + dz, parent);
+      });
+      start = g + 0.7;
+    });
+    piece(start, to);
+  }
+
+  function label(text, x, z, parent) {
+    var s = sign(text, x, 2.7, z, parent);
+    s.scale.set(2.6, 0.65, 1);
+    return s;
+  }
+
+  // The things in each room that are not part of an activity.
+  function furnish(g) {
+    function legs(w, d, h, x, z) {
+      [-w, w].forEach(function (dx) { [-d, d].forEach(function (dz) { box(0.1, h, 0.1, 0x78350f, x + dx, 0.15 + h / 2, z + dz, g); }); });
+    }
+    function rug(x, z, w, d, color) {
+      box(w, 0.02, d, color, x, 0.17, z, g);
+      box(w - 0.4, 0.02, d - 0.4, 0xfef9c3, x, 0.18, z, g);
+      box(w - 0.8, 0.02, d - 0.8, color, x, 0.19, z, g);
+    }
+    function chair(x, z, back) {
+      box(0.55, 0.1, 0.55, 0xb45309, x, 0.6, z, g);
+      box(0.55, 0.6, 0.08, 0xb45309, x, 0.95, z + back * 0.25, g);
+      legs(0.2, 0.2, 0.42, x, z);
+    }
+    function plant(x, z) {
+      box(0.4, 0.4, 0.4, 0xc2410c, x, 0.35, z, g);
+      box(0.55, 0.5, 0.55, 0x22a35a, x, 0.8, z, g);
+      box(0.32, 0.35, 0.32, 0x4ade80, x, 1.2, z, g);
+    }
+
+    // Child's room: study desk, rug and toys.
+    box(1.0, 0.08, 0.6, 0xa16207, -8.35, 0.85, 39.0, g); legs(0.4, 0.22, 0.66, -8.35, 39.0);
+    box(0.4, 0.05, 0.3, 0x2563eb, -8.45, 0.92, 39.0, g);
+    box(0.08, 0.4, 0.08, 0x334155, -8.0, 1.09, 38.85, g); box(0.25, 0.14, 0.25, 0xfacc15, -8.0, 1.34, 38.85, g);
+    chair(-8.35, 39.7, 1);
+    rug(-6.6, 39.1, 1.9, 1.2, 0x60a5fa);
+    [[-4.75, 0xef4444], [-4.4, 0x22c55e], [-4.6, 0xfacc15]].forEach(function (t, i) { box(0.3, 0.3, 0.3, t[1], t[0], 0.32 + (i === 2 ? 0.3 : 0), 39.4, g); });
+
+    // Parents' room: double bed, bedside table and wardrobe.
+    box(2.2, 0.45, 2.3, 0x78350f, -2.2, 0.35, 36.8, g);
+    box(2.1, 0.16, 2.2, 0xfbcfe8, -2.2, 0.66, 36.8, g);
+    box(2.1, 0.06, 0.9, 0xdb2777, -2.2, 0.76, 37.45, g);
+    [-0.5, 0.5].forEach(function (dx) { box(0.75, 0.16, 0.45, 0xffffff, -2.2 + dx, 0.8, 36.05, g); });
+    box(2.3, 1.1, 0.14, 0x92400e, -2.2, 0.75, 35.62, g);
+    box(0.45, 0.55, 0.5, 0xa16207, -3.6, 0.43, 36.0, g); box(0.22, 0.28, 0.22, 0xfef08a, -3.6, 0.88, 36.0, g);
+    box(0.6, 1.8, 1.4, 0xa16207, 0.08, 1.05, 37.0, g);
+    [36.65, 37.35].forEach(function (z) { box(0.04, 0.3, 0.06, 0xfbbf24, -0.24, 1.1, z, g); });
+
+    // Kitchen: counter with stove and sink, fridge.
+    box(2.3, 0.9, 0.8, 0xe2e8f0, 3.7, 0.6, 36.0, g);
+    box(2.4, 0.1, 0.9, 0x475569, 3.7, 1.1, 36.0, g);
+    [2.85, 3.4].forEach(function (x) { box(0.4, 0.06, 0.4, 0x0f172a, x, 1.18, 36.0, g); });
+    box(0.45, 0.3, 0.45, 0xdc2626, 2.85, 1.36, 36.0, g); box(0.55, 0.06, 0.55, 0x94a3b8, 2.85, 1.54, 36.0, g);
+    box(0.7, 0.05, 0.6, 0x7dd3fc, 4.4, 1.17, 36.0, g);
+    box(0.07, 0.35, 0.07, 0x94a3b8, 4.4, 1.33, 35.7, g); box(0.07, 0.07, 0.3, 0x94a3b8, 4.4, 1.5, 35.82, g);
+    box(0.7, 1.9, 0.75, 0xf1f5f9, 0.98, 1.1, 37.8, g);
+    box(0.06, 0.5, 0.06, 0x64748b, 1.36, 1.5, 38.05, g); box(0.04, 0.03, 0.75, 0x94a3b8, 1.34, 1.15, 37.8, g);
+
+    // Bathroom: tiled floor and toilet.
+    for (var bx = 5.6; bx < 9; bx += 1.0) for (var bz = 36.0; bz < 40.4; bz += 1.0) box(0.5, 0.01, 0.5, 0x7dd3fc, bx, 0.157, bz, g);
+    box(0.5, 0.4, 0.65, 0xffffff, 8.45, 0.35, 38.3, g); box(0.2, 0.65, 0.65, 0xffffff, 8.76, 0.75, 38.3, g);
+    box(0.32, 0.04, 0.42, 0x7dd3fc, 8.4, 0.57, 38.3, g);
+
+    // Family room: television, bookshelf, rug.
+    box(0.5, 0.5, 1.8, 0x78350f, -8.6, 0.4, 43.6, g);
+    box(0.12, 0.9, 1.5, 0x0f172a, -8.6, 1.15, 43.6, g); box(0.02, 0.76, 1.34, 0x38bdf8, -8.52, 1.15, 43.6, g);
+    rug(-6.2, 43.4, 2.6, 2.0, 0x0d9488);
+    box(0.85, 1.4, 0.45, 0x92400e, -3.55, 0.85, 41.1, g);
+    [0.55, 1.0, 1.45].forEach(function (y, row) {
+      [-0.28, -0.08, 0.12, 0.3].forEach(function (dx, i) { box(0.13, 0.3, 0.1, [0xef4444, 0x3b82f6, 0x22c55e, 0xfacc15][(i + row) % 4], -3.55 + dx, y, 41.33, g); });
+    });
+
+    // Living room: sofa, two armchairs and a low table.
+    function seat(x, z, w) {
+      box(w, 0.35, 0.8, 0x0369a1, x, 0.45, z, g);
+      box(w, 0.6, 0.2, 0x075985, x, 0.85, z - 0.32, g);
+      [-w / 2, w / 2].forEach(function (dx) { box(0.18, 0.45, 0.8, 0x075985, x + dx, 0.6, z, g); });
+    }
+    seat(1.1, 41.2, 2.0); seat(-2.1, 42.6, 0.75); seat(2.1, 42.9, 0.75);
+    rug(0.1, 42.8, 2.3, 1.5, 0xb45309);
+    box(1.2, 0.08, 0.65, 0xa16207, 0.1, 0.62, 42.6, g); legs(0.5, 0.23, 0.42, 0.1, 42.6);
+    box(0.25, 0.22, 0.25, 0xffffff, 0.1, 0.77, 42.6, g); box(0.18, 0.18, 0.18, 0xf472b6, 0.1, 0.95, 42.6, g);
+    plant(2.55, 41.1);
+
+    // Dining room: chairs round the table and a cupboard with a rice cooker.
+    [5.35, 6.65].forEach(function (x) { chair(x, 41.3, -1); chair(x, 43.15, 1); });
+    box(0.6, 0.9, 1.3, 0xa16207, 8.55, 0.6, 43.0, g);
+    box(0.42, 0.35, 0.42, 0xf8fafc, 8.55, 1.23, 42.7, g); box(0.2, 0.08, 0.2, 0xef4444, 8.55, 1.45, 42.7, g);
+    box(0.22, 0.4, 0.22, 0x38bdf8, 8.55, 1.25, 43.35, g);
   }
 
   function buildHouse() {
     var g = new T.Group();
-    g.position.set(0, 0, HOUSE.z);
     scene.add(g);
-    var back = HOUSE.back, front = HOUSE.front, half = HOUSE.half, door = HOUSE.door;
-    var depth = front - back, middle = (front + back) / 2;
+    var half = HOUSE.half, back = HOUSE.back, mid = HOUSE.mid, front = HOUSE.front;
+    var width = half * 2, depth = front - back, middle = (front + back) / 2;
 
-    // A wall running left to right, leaving the doorway open.
-    function across(parent, z, from, to, color) {
-      var left = Math.min(to, door - 0.7), right = Math.max(from, door + 0.7);
-      if (left > from) box(left - from, 2.5, 0.2, color, (from + left) / 2, 1.25, z, parent);
-      if (to > right) box(to - right, 2.5, 0.2, color, (right + to) / 2, 1.25, z, parent);
-      if (door > from && door < to) {
-        box(1.4, 0.45, 0.2, color, door, 2.28, z, parent);
-        [-0.73, 0.73].forEach(function (dx) { box(0.14, 2.1, 0.3, 0x78350f, door + dx, 1.05, z, parent); });
-        box(1.6, 0.14, 0.3, 0x78350f, door, 2.1, z, parent);
-      }
-    }
-
-    box(half * 2 + 0.2, 0.15, depth + 0.2, 0xd6d3d1, 0, 0.07, middle, g);
-    for (var tx = -12; tx <= 12; tx += 1.6) box(0.03, 0.01, depth - 0.3, 0xa8a29e, tx, 0.151, middle, g);
-    ROOMS.forEach(function (r) {
-      across(g, back, r[1] - 3.2, r[1] + 3.2, r[2]);
-      [-2.3, 2.3].forEach(function (dx) {
-        if (Math.abs(r[1] + dx - door) > 1.4) win(g, r[1] + dx, 1.5, back, 0.9, 0.8);
-      });
+    box(width + 0.2, 0.15, depth + 0.2, 0xd6d3d1, 0, 0.07, middle, g);
+    // A different floor in each room.
+    [[-9, -4, back, mid, 0xfde68a], [-4, 0.5, back, mid, 0xfecaca], [0.5, 5, back, mid, 0xe2e8f0], [5, 9, back, mid, 0xbae6fd],
+      [-9, -3, mid, front, 0xddd6fe], [-3, 3, mid, front, 0xfed7aa], [3, 9, mid, front, 0xbbf7d0]].forEach(function (r) {
+      box(r[1] - r[0] - 0.1, 0.01, r[3] - r[2] - 0.1, r[4], (r[0] + r[1]) / 2, 0.15, (r[2] + r[3]) / 2, g);
     });
-    // Outer side walls, with windows.
+
+    // Back wall with windows and the back door; full height side walls with windows.
+    wallRun(g, true, back, -half, half, 2.5, 0xfef3c7, [1.6]);
+    [-7.8, -5.4, -2.2, 3.7, 7.0].forEach(function (x) { win(g, x, 1.65, back, 0.9, 0.75); });
     [-half, half].forEach(function (x) {
       box(0.2, 2.5, depth, 0xfef3c7, x, 1.25, middle, g);
-      [-1.0, 1.1].forEach(function (z) { win(g, x, 1.45, z, 0.8, 0.85, true); });
+      addWall(x, back, x, front);
+      [37.0, 39.2, 42.0, 44.6].forEach(function (z) { win(g, x, 1.55, z, 0.8, 0.8, true); });
+      [back, mid, front].forEach(function (z) { box(0.34, 2.55, 0.34, 0x92400e, x, 1.27, z, g); });
     });
-    // Inner walls: a doorway near the front leads to the next room.
-    [-6.4, 0, 6.4].forEach(function (x) {
-      box(0.2, 2.5, 0.9 - back, 0xfef3c7, x, 1.25, (back + 0.9) / 2, g);
-      box(0.2, 0.45, 1.6, 0xfef3c7, x, 2.28, 1.7, g);
-      box(0.2, 2.5, front - 2.5, 0xfef3c7, x, 1.25, (front + 2.5) / 2, g);
-      [0.9, 2.5].forEach(function (z) { box(0.3, 2.1, 0.14, 0x78350f, x, 1.05, z, g); });
+    // Inner walls are cut low so that every room can be seen.
+    wallRun(g, true, mid, -half, half, 0.95, 0xfef9c3, [-4.7, -1.6, 3.9, 8.1]);
+    [-4, 0.5, 5].forEach(function (x) { wallRun(g, false, x, back, mid, 1.3, 0xfef9c3, []); });
+    [-3, 3].forEach(function (x) { wallRun(g, false, x, mid, front, 1.3, 0xfef9c3, [44.2]); });
+    furnish(g);
+
+    // Porch in front of the living room.
+    box(7, 0.14, 2, 0xfdba74, 0, 0.07, front + 1.05, g);
+    [-3.2, -2.2, 2.2, 3.2].forEach(function (x) {
+      box(0.34, 0.3, 0.34, 0xc2410c, x, 0.29, front + 1.6, g);
+      box(0.42, 0.36, 0.42, 0x22a35a, x, 0.62, front + 1.6, g);
     });
-    [-half, half].forEach(function (x) {
-      [back, front].forEach(function (z) { box(0.34, 2.55, 0.34, 0x92400e, x, 1.27, z, g); });
-    });
-    [back - 0.35, front + 0.35].forEach(function (z) { box(1.8, 0.1, 0.55, 0x94a3b8, door, 0.05, z, g); });
-    box(0.1, 1.95, 0.72, 0xb45309, door - 0.7, 1.05, back - 0.45, g); // the back door stands open
     bake(g);
 
     var shell = new T.Group();
     g.add(shell);
-    across(shell, front, -half, half, 0xfef3c7);
-    box(half * 2, 0.3, 0.06, 0x94a3b8, -half + (door - 0.7 + half) / 2, 0.3, front + 0.11, shell).scale.x = (door - 0.7 + half) / (half * 2);
-    box(0.1, 1.95, 0.72, 0xb45309, door - 0.7, 1.05, front + 0.45, shell); // the front door
-    box(0.06, 0.1, 0.1, 0xfbbf24, door - 0.63, 1.0, front + 0.7, shell);
-    [-11.4, -7.8, -4.9, -1.5, 1.5, 7.9, 11.2].forEach(function (x) {
-      win(shell, x, 1.4, front, 1.0, 0.85);
-      box(1.2, 0.16, 0.22, 0x92400e, x, 0.74, front + 0.21, shell);
-      [-0.4, 0, 0.4].forEach(function (dx, i) { box(0.16, 0.16, 0.16, [0xef4444, 0xfacc15, 0xf472b6][i], x + dx, 0.9, front + 0.21, shell); });
+    wallRun(shell, true, front, -half, half, 2.5, 0xfef3c7, [0]);
+    box(1.4, 0.4, 0.2, 0xfef3c7, 0, 2.3, front, shell);
+    box(0.1, 1.95, 0.72, 0xb45309, -0.66, 1.12, front + 0.45, shell); // the front door stands open
+    box(0.06, 0.1, 0.1, 0xfbbf24, -0.59, 1.05, front + 0.7, shell);
+    [-7.6, -5.4, -2.0, 2.0, 5.4, 7.6].forEach(function (x) {
+      win(shell, x, 1.45, front, 1.0, 0.85);
+      box(1.2, 0.16, 0.22, 0x92400e, x, 0.79, front + 0.21, shell);
+      [-0.4, 0, 0.4].forEach(function (dx, i) { box(0.16, 0.16, 0.16, [0xef4444, 0xfacc15, 0xf472b6][i], x + dx, 0.95, front + 0.21, shell); });
     });
-    var width = half * 2 + 0.8;
-    box(width, 0.1, depth + 0.9, 0xfafaf9, 0, 2.54, middle, shell);
-    for (var i = 0; i < 6; i++) box(width - (i % 2) * 0.14, 0.24, depth + 0.85 - i * 0.95, 0xb91c1c, 0, 2.7 + i * 0.24, middle, shell);
-    box(width + 0.1, 0.12, 0.4, 0x78350f, 0, 4.06, middle, shell);
+    // Porch posts, and a gable over the front door that makes the house read as a house.
+    [-3.0, 3.0].forEach(function (x) { box(0.22, 2.45, 0.22, 0x92400e, x, 1.23, front + 1.9, shell); });
+    box(width + 0.9, 0.12, depth + 0.9, 0xfafaf9, 0, 2.66, middle, shell);
+    // Hip roof: every layer steps in on all four sides.
+    for (var i = 0; i < 7; i++) box(width + 0.9 - i * 1.55, 0.3, depth + 0.9 - i * 1.55, i % 2 ? 0x991b1b : 0xb91c1c, 0, 2.86 + i * 0.3, middle, shell);
+    box(width - 8.6, 0.14, 0.4, 0x78350f, 0, 4.86, middle, shell);
+    box(6.9, 0.14, 3.3, 0xfafaf9, 0, 2.62, front + 0.65, shell);
+    for (var j = 0; j < 6; j++) {
+      var w = 7.0 - j * 1.2;
+      box(w, 0.3, 3.3, 0x9a3412, 0, 2.82 + j * 0.3, front + 0.65, shell);
+      if (j < 4) box(w - 1.1, 0.3, 0.06, 0xfef3c7, 0, 2.82 + j * 0.3, front + 2.32, shell);
+    }
+    box(0.55, 0.55, 0.1, 0x92400e, 0, 3.2, front + 2.36, shell);
+    box(0.35, 0.35, 0.12, 0x7dd3fc, 0, 3.2, front + 2.38, shell);
     bake(shell);
-    home = { shell: shell };
+
+    // Room names, shown while the roof is open.
+    var labels = new T.Group();
+    g.add(labels);
+    [['Kamar Tidur', -6.6, 36.2], ['Ayah Bunda', -1.9, 36.2], ['Dapur', 2.9, 36.2], ['Kamar Mandi', 7.1, 36.2],
+      ['Ruang Keluarga', -6.1, 41.2], ['Ruang Tamu', 0, 41.2], ['Ruang Makan', 6, 41.2]].forEach(function (r) { label(r[0], r[1], r[2], labels); });
+    var name = sign('Rumahku', 0, 5.8, middle, g);
+    home = { shell: shell, labels: labels, name: name };
   }
 
   function addStation(s) {
@@ -652,14 +774,20 @@ var World = (function () {
     scene.add(g);
     BUILDERS[s.id](g);
     var shell = g.userData.shell;
-    if (shell) bake(shell);
+    if (shell) {
+      bake(shell);
+      addWall(s.x - 3.1, s.z - 2.4, s.x + 3.1, s.z - 2.4);
+      [-3.1, 3.1].forEach(function (x) { addWall(s.x + x, s.z - 2.4, s.x + x, s.z + 1.65); });
+      addWall(s.x - 3.1, s.z + 1.65, s.x - 0.75, s.z + 1.65);
+      addWall(s.x + 0.75, s.z + 1.65, s.x + 3.1, s.z + 1.65);
+    }
     bake(g);
     var gate = s.id === 'gerbang';
     var height = s.id === 'salat' || s.id === 'mushola' ? 6.1 : 4.9;
     // The gate already carries the school's name board.
-    if (!gate) signs.push({ sprite: sign(s.name, 0, height, -1.2, g), z: s.z - 1.2 });
-    var marker = box(0.34, 0.34, 0.34, 0xfbbf24, 0, 2.9, isRoom(s.id) ? 3.3 : 2.6, g);
-    if (s.id !== 'jalan' && !gate && !isRoom(s.id)) obstacles.push([s.x, s.z - 1.8, 1.6]); // no building to block on the crossing or in the gateway
+    if (!gate && !isRoom(s.id)) signs.push({ sprite: sign(s.name, 0, height, -1.2, g), z: s.z - 1.2 });
+    var marker = box(0.34, 0.34, 0.34, 0xfbbf24, 0, 2.9, isRoom(s.id) ? 1.2 : 2.6, g);
+    if (s.id !== 'jalan' && !gate && !shell && !isRoom(s.id)) obstacles.push([s.x, s.z - 1.8, 1.6]); // no building to block on the crossing or in the gateway
     stations[s.id] = { id: s.id, x: s.x, z: s.z + 1.2, marker: marker, group: g };
   }
 
@@ -667,6 +795,7 @@ var World = (function () {
   var WALL = { front: 12.9, side: 18.5, back: -19.3, gate: 2.2 };
 
   function fence(g, x1, z1, x2, z2) {
+    addWall(x1, z1, x2, z2);
     var alongX = z1 === z2;
     var length = alongX ? x2 - x1 : z2 - z1;
     var count = Math.ceil(length / 2.2), piece = length / count;
@@ -720,58 +849,143 @@ var World = (function () {
     bake(g);
   }
 
-  // Where to head for: through the gate when the wall is in between, and around
-  // any tree, pole or house standing in the straight line.
-  function route(from, tx, tz) {
-    var w = WALL.front, aim = { x: tx, z: tz };
-    if ((from.z < w) !== (tz < w)) {
-      var cross = from.x + (tx - from.x) * (w - from.z) / (tz - from.z);
-      var side = from.z < w ? -1 : 1;
-      if (Math.abs(cross) >= WALL.gate - 0.5) aim = { x: 0, z: Math.abs(from.x) > 1.4 ? w + side * 1.2 : w - side * 1.4 };
+  // ---- finding the way ----------------------------------------------------
+
+  // The ground as small squares, each free or blocked; made once, after everything is built.
+  var CELL = 0.35, LEFT = -21, TOP = -19, COLS = 121, ROWS = 198;
+  var grid = null, routes = {};
+
+  // Stamps each wall and obstacle onto the squares around it, a little wider than a body.
+  function makeGrid() {
+    grid = new Uint8Array(COLS * ROWS);
+    var r, c;
+    for (r = 0; r < ROWS; r++) for (c = 0; c < COLS; c++) {
+      grid[r * COLS + c] = Math.abs(LEFT + c * CELL) <= 21 && TOP + r * CELL <= 50 ? 1 : 0;
     }
-    var inFrom = indoors(from.x, from.z), inTo = indoors(aim.x, aim.z);
-    var line = HOUSE.z + HOUSE.hall;
-    if (inFrom && inTo) {
-      // Another room: go along the line of the inner doorways.
-      if (Math.floor((from.x + HOUSE.half) / 6.4) !== Math.floor((aim.x + HOUSE.half) / 6.4)) {
-        if (Math.abs(from.z - line) > 0.3) return { x: from.x, z: line };
-        return { x: aim.x, z: line };
+    function stamp(x1, z1, x2, z2, reach, inside) {
+      for (var row = Math.max(0, Math.floor((z1 - reach - TOP) / CELL)); row < ROWS && TOP + row * CELL <= z2 + reach; row++) {
+        for (var col = Math.max(0, Math.floor((x1 - reach - LEFT) / CELL)); col < COLS && LEFT + col * CELL <= x2 + reach; col++) {
+          if (inside(LEFT + col * CELL, TOP + row * CELL)) grid[row * COLS + col] = 0;
+        }
       }
-      return aim;
     }
-    if (inFrom !== inTo) {
-      var out = inFrom ? aim : from, inside = inFrom ? from : aim;
-      var rear = out.z < HOUSE.z;
-      var wallZ = HOUSE.z + (rear ? HOUSE.back : HOUSE.front), away = rear ? -1 : 1;
-      var porch = { x: HOUSE.door, z: wallZ + away * 0.9 }, hall = { x: HOUSE.door, z: wallZ - away * 0.9 };
-      var inDoorway = Math.abs(from.x - HOUSE.door) < 0.45 && Math.abs(from.z - wallZ) < 1.2;
-      if (inDoorway) return inFrom ? porch : hall;
-      if (inFrom) {
-        // Reach the room with the doors first, then step up to them.
-        if (from.x < 0.2 || from.x > 6.2) return { x: HOUSE.door, z: line };
-        return hall;
-      }
-      return around(from, porch);
-    }
-    return around(from, aim);
+    var wide = BODY + 0.05;
+    walls.forEach(function (w) {
+      stamp(w[0], w[1], w[2], w[3], wide, function (x, z) {
+        return Math.hypot(x - Math.max(w[0], Math.min(w[2], x)), z - Math.max(w[1], Math.min(w[3], z))) < wide;
+      });
+    });
+    obstacles.forEach(function (o) {
+      var round = o[2] + 0.35;
+      stamp(o[0], o[1], o[0], o[1], round, function (x, z) { return Math.hypot(x - o[0], z - o[1]) < round; });
+    });
   }
 
-  function around(from, aim) {
-    var dx = aim.x - from.x, dz = aim.z - from.z, length = dx * dx + dz * dz;
-    var first = null, nearest = 1;
-    if (length < 0.01) return aim;
-    obstacles.forEach(function (o) {
-      var t = ((o[0] - from.x) * dx + (o[1] - from.z) * dz) / length;
-      if (t <= 0 || t >= nearest) return;
-      var reach = o[2] + 0.45;
-      if (Math.hypot(from.x + dx * t - o[0], from.z + dz * t - o[1]) < reach) { nearest = t; first = o; }
-    });
-    if (!first) return aim;
-    // Pass on the side the straight line already leans to.
-    var nx = -dz / Math.sqrt(length), nz = dx / Math.sqrt(length);
-    if ((from.x + dx * nearest - first[0]) * nx + (from.z + dz * nearest - first[1]) * nz < 0) { nx = -nx; nz = -nz; }
-    var out = first[2] + 1.1;
-    return { x: first[0] + nx * out, z: first[1] + nz * out };
+  function open(x, z) {
+    var c = Math.round((x - LEFT) / CELL), r = Math.round((z - TOP) / CELL);
+    return c >= 0 && r >= 0 && c < COLS && r < ROWS && grid[r * COLS + c] === 1;
+  }
+
+  // The free square closest to a point.
+  function cellAt(x, z) {
+    var c0 = Math.round((x - LEFT) / CELL), r0 = Math.round((z - TOP) / CELL);
+    for (var ring = 0; ring < 12; ring++) {
+      var best = -1, gap = Infinity;
+      for (var r = r0 - ring; r <= r0 + ring; r++) for (var c = c0 - ring; c <= c0 + ring; c++) {
+        if (r < 0 || c < 0 || r >= ROWS || c >= COLS || !grid[r * COLS + c]) continue;
+        var d = Math.hypot(LEFT + c * CELL - x, TOP + r * CELL - z);
+        if (d < gap) { gap = d; best = r * COLS + c; }
+      }
+      if (best >= 0) return best;
+    }
+    return -1;
+  }
+
+  // A* over the squares; returns the points from start to goal.
+  function search(start, goal) {
+    var cost = new Float32Array(COLS * ROWS), came = new Int32Array(COLS * ROWS), done = new Uint8Array(COLS * ROWS);
+    var heap = [[0, start]];
+    var gc = goal % COLS, gr = (goal / COLS) | 0;
+    function push(item) {
+      var i = heap.push(item) - 1;
+      while (i > 0) {
+        var up = (i - 1) >> 1;
+        if (heap[up][0] <= item[0]) break;
+        heap[i] = heap[up]; i = up;
+      }
+      heap[i] = item;
+    }
+    function pop() {
+      var first = heap[0], last = heap.pop(), i = 0;
+      if (heap.length) {
+        for (;;) {
+          var child = i * 2 + 1;
+          if (child >= heap.length) break;
+          if (child + 1 < heap.length && heap[child + 1][0] < heap[child][0]) child++;
+          if (heap[child][0] >= last[0]) break;
+          heap[i] = heap[child]; i = child;
+        }
+        heap[i] = last;
+      }
+      return first;
+    }
+    came[start] = -1;
+    while (heap.length) {
+      var at = pop()[1];
+      if (at === goal) break;
+      if (done[at]) continue;
+      done[at] = 1;
+      var c = at % COLS, r = (at / COLS) | 0;
+      for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+        var nc = c + dc, nr = r + dr;
+        if ((!dr && !dc) || nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS) continue;
+        var n = nr * COLS + nc;
+        // No squeezing diagonally past a corner.
+        if (!grid[n] || done[n] || (dr && dc && (!grid[r * COLS + nc] || !grid[nr * COLS + c]))) continue;
+        var g = cost[at] + (dr && dc ? 1.414 : 1);
+        if (cost[n] && cost[n] <= g) continue;
+        cost[n] = g;
+        came[n] = at;
+        push([g + Math.hypot(nc - gc, nr - gr), n]);
+      }
+    }
+    if (goal !== start && !cost[goal]) return [];
+    var points = [];
+    for (var k = goal; k !== -1 && k !== start; k = came[k]) points.push({ x: LEFT + (k % COLS) * CELL, z: TOP + ((k / COLS) | 0) * CELL });
+    points.push({ x: LEFT + (start % COLS) * CELL, z: TOP + ((start / COLS) | 0) * CELL });
+    return points.reverse();
+  }
+
+  // True when a straight walk from a to b stays on free squares.
+  function clear(a, b) {
+    var length = Math.hypot(b.x - a.x, b.z - a.z), steps = Math.ceil(length / 0.17), near = !open(a.x, a.z);
+    for (var i = 1; i <= steps; i++) {
+      // Standing right against something, the squares underfoot do not count.
+      if (near && length * i / steps < 0.3 && i < steps) continue;
+      var x = a.x + (b.x - a.x) * i / steps, z = a.z + (b.z - a.z) * i / steps;
+      // The squares are coarse, so the first stretch is also checked exactly.
+      if (!open(x, z) || (length * i / steps < 1.5 && blocked(x, z))) return false;
+    }
+    return true;
+  }
+
+  // Where to head for next: straight if nothing is in the way, otherwise along the path round it.
+  // "who" keeps the path between frames for the child, the adult and the arrow.
+  function route(from, tx, tz, who) {
+    var aim = { x: tx, z: tz };
+    if (!grid) makeGrid();
+    if (clear(from, aim)) { delete routes[who]; return aim; }
+    var way = routes[who];
+    var moved = !way || Math.hypot(way.tx - tx, way.tz - tz) > 0.6;
+    if (!moved) way.age++;
+    // Searching is the costly part, so a path that no longer fits is renewed only now and then.
+    if (moved || (way.age > 20 && (!way.points.length || !clear(from, way.points[0])))) {
+      var start = cellAt(from.x, from.z), goal = cellAt(tx, tz);
+      way = routes[who] = { tx: tx, tz: tz, age: 0, points: start < 0 || goal < 0 ? [] : search(start, goal) };
+    }
+    // Cut corners: skip every point that can be passed by.
+    while (way.points.length > 1 && (Math.hypot(from.x - way.points[0].x, from.z - way.points[0].z) < 0.12 || clear(from, way.points[1]))) way.points.shift();
+    return way.points[0] || aim;
   }
 
   function buildGround() {
@@ -801,20 +1015,19 @@ var World = (function () {
     box(60, 0.04, 4, 0x475569, 0, 0.04, 22);
     for (var x = -28; x <= 28; x += 4) box(1.6, 0.02, 0.18, 0xfef08a, x, 0.07, 22);
     for (var z = 20.5; z <= 23.6; z += 0.75) box(2.6, 0.02, 0.4, 0xffffff, 0, 0.08, z);
-    var path = mesh(new T.PlaneGeometry(3, 16), 0xe7d8b1, 0, 0.03, 29);
+    var path = mesh(new T.PlaneGeometry(3, 13), 0xe7d8b1, 0, 0.03, 28);
     path.rotation.x = -Math.PI / 2;
-    box(8.4, 0.03, 2.4, 0xe7d8b1, 2.7, 0.03, 37.4);
-    box(2.4, 0.03, 3, 0xe7d8b1, 5.4, 0.032, 39.2);
-    var floor = mesh(new T.PlaneGeometry(30, 14), 0xfde8c8, 0, 0.02, 43);
+    var floor = mesh(new T.PlaneGeometry(24, 15.6), 0xfde8c8, 0, 0.02, 42.2);
     floor.rotation.x = -Math.PI / 2;
     var yard = new T.Group();
     scene.add(yard);
-    fence(yard, -16, 36, -2, 36);
-    fence(yard, 2, 36, 16, 36);
-    fence(yard, -16, 36, -16, 50);
-    fence(yard, 16, 36, 16, 50);
-    fence(yard, -16, 50, 16, 50);
-    [-6, 11].forEach(function (x) { planter(yard, x, 36.8); });
+    fence(yard, -12, 34.4, -0.4, 34.4);
+    fence(yard, 3.8, 34.4, 12, 34.4);
+    fence(yard, -12, 34.4, -12, 50);
+    fence(yard, 12, 34.4, 12, 50);
+    fence(yard, -12, 50, -1.8, 50);
+    fence(yard, 1.8, 50, 12, 50);
+    [-7, 7].forEach(function (x) { planter(yard, x, 49.2); });
     bake(yard);
     [-19, 19].forEach(function (side) { [30, 37, 44, 50].forEach(function (z2) { tree(side, z2); }); });
   }
@@ -906,9 +1119,7 @@ var World = (function () {
   function zoomBy(factor) { zoom = Math.max(0.55, Math.min(2.2, zoom * factor)); }
 
   function blocked(x, z) {
-    var front = Math.abs(z - WALL.front) < 0.4 && Math.abs(x) > WALL.gate && Math.abs(x) < WALL.side + 0.4;
-    var side = Math.abs(Math.abs(x) - WALL.side) < 0.4 && z < WALL.front + 0.4 && z > WALL.back;
-    return front || side || Math.abs(x) > 21 || z < -19 || z > 50 || obstacles.some(function (o) {
+    return hitsWall(x, z) || Math.abs(x) > 21 || z < -19 || z > 50 || obstacles.some(function (o) {
       return (x - o[0]) * (x - o[0]) + (z - o[1]) * (z - o[1]) < (o[2] + 0.3) * (o[2] + 0.3);
     });
   }
@@ -920,8 +1131,9 @@ var World = (function () {
     var p = ch.root.position;
     var nx = p.x + dx / len * distance, nz = p.z + dz / len * distance;
     var moved = false;
-    if (!blocked(nx, p.z)) { p.x = nx; moved = true; }
-    if (!blocked(p.x, nz)) { p.z = nz; moved = true; }
+    var stuck = blocked(p.x, p.z) && !hitsWall(p.x, p.z);
+    if (stuck || !blocked(nx, p.z)) { p.x = nx; moved = true; }
+    if (stuck || !blocked(p.x, nz)) { p.z = nz; moved = true; }
     ch.root.rotation.y = Math.atan2(dx, dz);
     return moved;
   }
@@ -939,7 +1151,7 @@ var World = (function () {
         var here = player.root.position;
         if (Math.hypot(target.x - here.x, target.z - here.z) < 0.3) target = null;
         else {
-          var via = route(here, target.x, target.z);
+          var via = route(here, target.x, target.z, 'child');
           dx = via.x - here.x;
           dz = via.z - here.z;
         }
@@ -957,8 +1169,8 @@ var World = (function () {
       var q = teacher.root.position;
       var follow = !frozen && Math.hypot(p.x - q.x, p.z - q.z) > 2.2;
       // Left far behind (stuck behind a wall), the adult catches up at once.
-      if (follow && Math.hypot(p.x - q.x, p.z - q.z) > 9) q.set(p.x + 1.4, 0, p.z + 0.3);
-      var lead = follow && route(q, p.x, p.z);
+      if (follow && Math.hypot(p.x - q.x, p.z - q.z) > 9) q.set(blocked(p.x + 1.4, p.z + 0.3) ? p.x : p.x + 1.4, 0, blocked(p.x + 1.4, p.z + 0.3) ? p.z : p.z + 0.3);
+      var lead = follow && route(q, p.x, p.z, 'adult');
       if (follow) step(teacher, lead.x - q.x, lead.z - q.z, SPEED * 0.85 * dt);
       animate(teacher, dt, follow);
 
@@ -976,7 +1188,7 @@ var World = (function () {
 
       Object.keys(stations).forEach(function (id) {
         var g = stations[id].group;
-        g.visible = id === 'gerbang' || !(g.position.z - p.z > 3 && Math.abs(g.position.x - p.x) < 8);
+        g.visible = id === 'gerbang' || isRoom(id) || !(g.position.z - p.z > 3 && Math.abs(g.position.x - p.x) < 8);
         var shell = g.userData.shell;
         if (shell) {
           var inside = Math.abs(p.x - g.position.x) < 3.3 && p.z - g.position.z < 1.9 && p.z - g.position.z > -3.2;
@@ -984,14 +1196,17 @@ var World = (function () {
         }
       });
 
-      // Also open when the child is far behind the house, so its roof does not fill the screen.
-      home.shell.visible = !(isRoom(focus) || indoors(p.x, p.z) || (p.z < HOUSE.z - 5.4 && p.z > 25 && Math.abs(p.x) < 16));
+      // Also open when the child is just behind the house, so its roof does not fill the screen.
+      var open = isRoom(focus) || indoors(p.x, p.z) || (p.z <= HOUSE.back && p.z > 25 && Math.abs(p.x) < 13);
+      home.shell.visible = !open;
+      home.labels.visible = open && !focus;
+      home.name.visible = !open && !focus;
 
       frontWall.scale.y = p.z < WALL.front && p.z > WALL.front - 4.5 ? 0.3 : 1;
 
       arrow.visible = !!next && !frozen && near !== goalId;
       if (arrow.visible) {
-        var head = route(p, next.x, next.z);
+        var head = route(p, next.x, next.z, 'arrow');
         var angle = Math.atan2(head.x - p.x, head.z - p.z);
         arrow.position.set(p.x + Math.sin(angle) * 1.1, 0.25, p.z + Math.cos(angle) * 1.1);
         arrow.rotation.y = angle;
@@ -1116,7 +1331,7 @@ var World = (function () {
       this.freeze(true);
       focus = id;
       player.root.position.set(s.x, 0, s.z);
-      teacher.root.position.set(s.x - 1.9, 0, s.z - 0.4);
+      teacher.root.position.set(s.x - (isRoom(id) ? 1.4 : 1.9), 0, s.z - 0.4);
       teacher.root.rotation.y = 0.5;
       player.root.rotation.y = 0;
       camera.position.set(s.x + 0.6, 5.2, s.z + 5.8);
@@ -1137,8 +1352,8 @@ var World = (function () {
       if (stage === 'tidur') p.set(s.x + 0.8, 0, s.z - 2.1);
       else if (stage === 'duduk') p.set(s.x, 0.6, s.z - 1.9);
       else p.set(s.x, 0, stage === 'rapikan' ? s.z - 0.9 : s.z);
-      teacher.root.position.set(s.x - 1.9, 0, s.z - 0.8);
-      teacher.root.rotation.y = 0.9;
+      teacher.root.position.set(s.x + 1.7, 0, s.z + 0.6);
+      teacher.root.rotation.y = -0.9;
       // Already lying when first seen, not falling onto the bed.
       if (wasStage) animate(player, 1, false);
     },
@@ -1189,7 +1404,7 @@ var World = (function () {
       // Rooms of the house: arrive inside; other places: just in front.
       var ahead = isRoom(id) ? 0.5 : 2.6;
       player.root.position.set(s.x, 0, s.z + ahead);
-      teacher.root.position.set(s.x + 1.7, 0, s.z + ahead + (isRoom(id) ? 0 : 0.3));
+      teacher.root.position.set(s.x + (isRoom(id) ? 1.2 : 1.7), 0, s.z + ahead - (isRoom(id) ? 0 : 0.3));
       camera.position.set(s.x, 9.4, s.z + ahead + 9.6);
       camera.userData.look = new T.Vector3(s.x, 0.4, s.z + ahead - 1.2);
     },
